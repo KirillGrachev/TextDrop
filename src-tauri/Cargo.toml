@@ -35,7 +35,7 @@ rusqlite = { version = "0.31", features = ["bundled"] }
 # Сидирование стартового каталога: разбор страницы источника CSS-селекторами.
 scraper = "0.22"
 # HTTP-клиент сида: rustls вместо OpenSSL (меньше системных зависимостей на Linux).
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "json"] }
 
 [profile.release]
 panic = "abort"
