@@ -1,0 +1,15 @@
+# Артефакты сборки фронтенда
+dist/
+node_modules/
+
+# Артефакты сборки Rust
+src-tauri/target/
+
+# Локальные конфигы редакторов и ОС
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Логи разработчика
+*.log
