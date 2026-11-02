@@ -14,6 +14,7 @@ import { AboutModal } from '@/features/about/AboutModal';
 import { ArtView } from '@/features/art/ArtView';
 import { CatalogView } from '@/features/catalog/CatalogView';
 import { HomeView } from '@/features/home/HomeView';
+import { FirstRunOverlay } from '@/components/FirstRunOverlay';
 import { useDesktopEnvironment } from '@/hooks/useDesktopEnvironment';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -69,7 +70,8 @@ export default function App() {
 
             <div className="flex flex-1 min-h-0">
               <Sidebar />
-              <main className="flex-1 min-w-0 overflow-y-auto">
+              <main className="flex-1 min-w-0 overflow-y-auto relative">
+                <FirstRunOverlay />
                 <Routes>
                   <Route path="/" element={<HomeView />} />
                   <Route path="/catalog" element={<CatalogView />} />

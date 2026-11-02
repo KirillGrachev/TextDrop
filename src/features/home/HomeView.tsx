@@ -3,15 +3,17 @@ import { ArrowRight, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
-/**
- * Главная: hero, поиск (Ctrl+K) и лента «Популярное».
- * Лента наполнится в M1 из локальной базы; сейчас — честный empty-state.
- */
+import { ArtCard } from '@/components/ArtCard';
+import { useArtsSearch } from '@/hooks/useCatalog';
+
+/** Главная: hero, поиск (Ctrl+K) и лента «Популярное» из локальной базы. */
 export function HomeView() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
+
+  const popular = useArtsSearch({ sort: 'popular', limit: 4 });
 
   // Ctrl+K фокусирует поиск с любого экрана оболочки.
   useEffect(() => {
@@ -83,12 +85,19 @@ export function HomeView() {
             <ArrowRight size={15} />
           </button>
         </div>
-        <div className="rounded-xl border border-border bg-card/60 p-6 text-sm text-muted">
-          {t('home.empty')}
-        </div>
+
+        {popular.data && popular.data.items.length > 0 ? (
+          <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(210px,1fr))]">
+            {popular.data.items.map((art) => (
+              <ArtCard key={art.id} art={art} />
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-border bg-card/60 p-6 text-sm text-muted">
+            {t('home.empty')}
+          </div>
+        )}
       </section>
     </div>
   );
 }
-
-/** Одноразовая подписка Ctrl+K: компонент живёт один раз на экран. */

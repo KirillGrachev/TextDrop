@@ -27,25 +27,37 @@
     "sortNew": "New",
     "empty": "Nothing here yet",
     "emptyHint": "Once the catalog is seeded, arts will show up here.",
-    "retrySeed": "Retry seeding"
+    "retrySeed": "Retry seeding",
+    "nsfwShow": "18+ content",
+    "total": "Arts: {{count}}"
   },
+  "card": { "copy": "Copy" },
   "art": {
     "back": "Back to catalog",
     "copy": "Copy text",
     "copied": "Copied!",
     "similar": "Similar arts",
-    "notFound": "Art not found"
+    "notFound": "Art not found",
+    "author": "Author"
   },
   "add": {
     "title": "Add text art",
     "subtitle": "Save your creation to the local collection: everything stays on this machine.",
+    "titleLabel": "Title",
+    "titlePlaceholder": "Art name",
     "placeholder": "Paste your art here...",
     "preview": "Preview",
-    "category": "Category",
+    "categories": "Categories",
     "nsfw": "Adults only (18+)",
     "submit": "Add to collection",
-    "success": "Added to collection",
-    "wip": "Saving arts lands in the next iteration (M1)."
+    "success": "Added to collection"
+  },
+  "gate": {
+    "title": "Age confirmation",
+    "text": "The 18+ section contains adult arts. Enter your age to unlock it.",
+    "age": "Your age",
+    "confirm": "I am 18 or older",
+    "error": "The section is unlocked from 18 years old."
   },
   "about": {
     "title": "About",
