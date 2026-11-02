@@ -1,0 +1,57 @@
+@import 'tailwindcss';
+
+/* Дизайн-токены TextDrop: светлая палитра концепта (голубой фон, синий акцент).
+   Tailwind 4: токены объявляются в @theme и доступны как утилиты
+   (bg-background, text-muted, border-border и т.д.). */
+@theme {
+  --color-background: #eef2f9;
+  --color-surface: #f8fafd;
+  --color-card: #ffffff;
+  --color-sidebar: #e7edf8;
+  --color-sidebar-active: #d8e4fb;
+  --color-primary: #2f6bff;
+  --color-primary-soft: #dbe7ff;
+  --color-foreground: #10182b;
+  --color-muted: #5b6b8c;
+  --color-border: #d7e0f0;
+
+  --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-art: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
+
+/* Арт живёт в <pre>: переносы значимы, перенос строк браузера запрещён. */
+.art-pre {
+  font-family: var(--font-art);
+  white-space: pre;
+  line-height: 1.15;
+  letter-spacing: 0;
+}
+
+/* Тонкие скроллбары в тон палитре (webkit + firefox). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}

@@ -1,0 +1,74 @@
+{
+  "app": { "title": "TextDrop" },
+  "nav": {
+    "home": "Home",
+    "catalog": "Catalog",
+    "add": "Add art",
+    "about": "About"
+  },
+  "window": { "minimize": "Minimize", "maximize": "Maximize", "close": "Close" },
+  "splash": { "loading": "Loading catalog…" },
+  "home": {
+    "heroLine1": "Text art",
+    "heroLine2": "made",
+    "heroAccent": "for you",
+    "subtitle": "Copy, save and share ASCII art from our catalog.",
+    "searchPlaceholder": "Search arts...",
+    "searchHint": "Ctrl + K",
+    "popular": "Popular",
+    "seeAll": "See all",
+    "empty": "The catalog is empty for now: the starter collection arrives after the first seed."
+  },
+  "catalog": {
+    "title": "Catalog",
+    "subtitle": "ASCII arts for every taste: filters, search and one-click copy.",
+    "all": "All",
+    "sortPopular": "Popular",
+    "sortNew": "New",
+    "empty": "Nothing here yet",
+    "emptyHint": "Once the catalog is seeded, arts will show up here.",
+    "retrySeed": "Retry seeding"
+  },
+  "art": {
+    "back": "Back to catalog",
+    "copy": "Copy text",
+    "copied": "Copied!",
+    "similar": "Similar arts",
+    "notFound": "Art not found"
+  },
+  "add": {
+    "title": "Add text art",
+    "subtitle": "Save your creation to the local collection: everything stays on this machine.",
+    "placeholder": "Paste your art here...",
+    "preview": "Preview",
+    "category": "Category",
+    "nsfw": "Adults only (18+)",
+    "submit": "Add to collection",
+    "success": "Added to collection",
+    "wip": "Saving arts lands in the next iteration (M1)."
+  },
+  "about": {
+    "title": "About",
+    "version": "Version",
+    "language": "Interface language",
+    "description": "A local text-art catalog. No servers: the collection lives on your machine.",
+    "license": "MIT License",
+    "close": "Close"
+  },
+  "seed": {
+    "firstRun": "Seeding the catalog…",
+    "firstRunHint": "On first launch TextDrop gathers the starter collection. It takes a few seconds.",
+    "progress": "Arts ready: {{count}}",
+    "error": "Seeding failed",
+    "errorHint": "Check the internet connection and retry."
+  },
+  "errors": {
+    "DB_ERROR": "Local database error.",
+    "VALIDATION": "Please check the input.",
+    "NOT_FOUND": "Not found.",
+    "SEED_NETWORK": "Source unreachable: check the internet.",
+    "SEED_PARSE": "The source layout changed: seeding rejected.",
+    "INTERNAL": "Internal application error.",
+    "NOT_RUNNING_IN_DESKTOP": "Available in the desktop app only."
+  }
+}
