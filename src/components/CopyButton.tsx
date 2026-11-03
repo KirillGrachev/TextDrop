@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 
 import { isTauri } from '@/api/backend';
 import type { ArtDto } from '@/api/contracts';
+import { toGamePayload } from '@/lib/artPayload';
 import { cn } from '@/lib/utils';
 
 interface CopyButtonProps {
@@ -25,11 +26,14 @@ export function CopyButton({ art, label, onCopied, className, children }: CopyBu
   const { t } = useTranslation();
 
   async function copy() {
+    // В буфер уходит игровой payload (строки через пробел): переносы
+    // чат VALORANT съедают, а приложение показывает арт построчно само.
+    const payload = toGamePayload(art.content);
     try {
       if (isTauri()) {
-        await writeText(art.content);
+        await writeText(payload);
       } else {
-        await navigator.clipboard.writeText(art.content);
+        await navigator.clipboard.writeText(payload);
       }
       toast.success(t('art.copied'));
       onCopied?.();
