@@ -54,7 +54,7 @@ jobs:
         with:
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
           releaseName: TextDrop ${{ github.ref_name }}
-          releaseBody: Draft: инсталляторы собраны CI с тега ${{ github.ref_name }}.
+          releaseBody: 'Draft: инсталляторы собраны CI с тега ${{ github.ref_name }}.'
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
