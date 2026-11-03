@@ -67,6 +67,7 @@ pub fn run() {
             commands::system::app_version,
             commands::system::show_main_window,
             commands::categories::list_categories,
+            commands::categories::create_category,
             commands::arts::search_arts,
             commands::arts::get_art,
             commands::arts::list_similar,

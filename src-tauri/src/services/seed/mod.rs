@@ -73,7 +73,7 @@ async fn seed_inner(catalog: Catalog, app: &Option<AppHandle>) -> Result<SeedSum
     emit(app, "progress", Some(fetched), Some(fetched), None);
 
     let catalog = catalog.clone();
-    let (inserted, skipped) = tauri::async_runtime::spawn_blocking(move || {
+    let (inserted, updated) = tauri::async_runtime::spawn_blocking(move || {
         catalog.with_conn(|conn| write::upsert_seed(conn, &arts))
     })
     .await
@@ -81,7 +81,7 @@ async fn seed_inner(catalog: Catalog, app: &Option<AppHandle>) -> Result<SeedSum
 
     Ok(SeedSummaryDto {
         inserted,
-        skipped,
+        updated,
         total: fetched,
     })
 }

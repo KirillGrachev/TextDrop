@@ -55,10 +55,10 @@ fn seed_upsert_is_idempotent_and_keeps_user_arts() {
     let catalog = Catalog::open_in_memory().unwrap();
     let arts = seed_arts();
 
-    let (inserted, skipped) = catalog
+    let (inserted, updated) = catalog
         .with_conn(|conn| write::upsert_seed(conn, &arts))
         .unwrap();
-    assert_eq!((inserted, skipped), (2, 0));
+    assert_eq!((inserted, updated), (2, 0));
 
     // Пользовательская работа не имеет source и не участвует в upsert.
     catalog
@@ -75,10 +75,10 @@ fn seed_upsert_is_idempotent_and_keeps_user_arts() {
         })
         .unwrap();
 
-    let (inserted, skipped) = catalog
+    let (inserted, updated) = catalog
         .with_conn(|conn| write::upsert_seed(conn, &arts))
         .unwrap();
-    assert_eq!((inserted, skipped), (0, 2));
+    assert_eq!((inserted, updated), (0, 2));
 
     let page = catalog
         .with_conn(|conn| {
@@ -240,6 +240,52 @@ fn increment_copies_reports_missing_art() {
     let catalog = Catalog::open_in_memory().unwrap();
     let result = catalog.with_conn(|conn| write::increment_copies(conn, 777));
     assert!(matches!(result, Err(crate::error::AppError::NotFound(_))));
+}
+
+#[test]
+fn rerun_repairs_stored_seed_content() {
+    let catalog = Catalog::open_in_memory().unwrap();
+    catalog
+        .with_conn(|conn| write::upsert_seed(conn, &seed_arts()))
+        .unwrap();
+
+    // Источник «починил» контент: повторный сид обновляет строку, а не плодит дубль.
+    let mut repaired = seed_arts();
+    repaired[0].content = "/\\_/\\\n( o.o )\n > ^ <".to_string();
+    let (inserted, updated) = catalog
+        .with_conn(|conn| write::upsert_seed(conn, &repaired))
+        .unwrap();
+    assert_eq!((inserted, updated), (0, 2));
+
+    let page = catalog
+        .with_conn(|conn| {
+            read::search(
+                conn,
+                &SearchParamsDto {
+                    query: Some("> ^ <".to_string()),
+                    ..Default::default()
+                },
+            )
+        })
+        .unwrap();
+    assert_eq!(page.total, 1, "обновлённый контент доступен в поиске");
+}
+
+#[test]
+fn create_category_dedups_by_slug_and_validates() {
+    let catalog = Catalog::open_in_memory().unwrap();
+    let created = catalog
+        .with_conn(|conn| write::create_category(conn, "Мои котики"))
+        .unwrap();
+    assert_eq!(created.kind, "custom");
+
+    let same = catalog
+        .with_conn(|conn| write::create_category(conn, "мои-котики!"))
+        .unwrap();
+    assert_eq!(same.id, created.id, "тот же слаг не создаёт дубль");
+
+    let empty = catalog.with_conn(|conn| write::create_category(conn, "   "));
+    assert!(matches!(empty, Err(crate::error::AppError::Validation(_))));
 }
 
 #[test]

@@ -2,7 +2,8 @@
 
 use rusqlite::Connection;
 
-use super::model::AddArtInput;
+use super::model::{AddArtInput, CategoryDto};
+use super::read;
 use super::schema::now_seconds;
 use crate::error::AppError;
 use crate::services::seed::SeedArt;
@@ -98,16 +99,18 @@ pub fn increment_copies(conn: &Connection, id: i64) -> Result<(), AppError> {
     Ok(())
 }
 
-/// Upssert сид-работ по уникальному `source`: повторный прогон докидывает
-/// только новые post_id источника и не трогает пользовательские работы.
-/// Возвращает (вставлено, пропущено как существующие).
+/// Upsert сид-работ по уникальному `source`: повторный прогон НЕ пропускает
+/// существующие строки, а освежает их (контент/счётчики/автор) — это чинит
+/// уже сидированные базы после исправлений парсера. Пользовательские работы
+/// (source NULL) не затрагиваются никогда.
+/// Возвращает (вставлено новых, обновлено существующих).
 pub fn upsert_seed(conn: &Connection, arts: &[SeedArt]) -> Result<(i64, i64), AppError> {
     let tx = conn
         .unchecked_transaction()
         .map_err(|e| AppError::Db(format!("транзакция upsert_seed: {e}")))?;
     let now = now_seconds();
     let mut inserted = 0i64;
-    let mut skipped = 0i64;
+    let mut updated = 0i64;
 
     for art in arts {
         // Категории источника создаются по мере встречи: сид идемпотентен
@@ -132,28 +135,42 @@ pub fn upsert_seed(conn: &Connection, arts: &[SeedArt]) -> Result<(i64, i64), Ap
         }
 
         let source = format!("valoranttextart:{}", art.post_id);
-        let changed = tx
-            .execute(
-                "INSERT OR IGNORE INTO arts
-                    (source, title, content, author, copies, nsfw, origin, created_at, added_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'seed', ?7, ?8)",
-                rusqlite::params![
-                    source,
-                    art.title,
-                    art.content,
-                    art.author,
-                    art.copies,
-                    i64::from(art.nsfw),
-                    art.created_at,
-                    now
-                ],
-            )
-            .map_err(|e| AppError::Db(format!("insert seed art {}: {e}", art.post_id)))?;
-        if changed == 0 {
-            skipped += 1;
-            continue;
+        let existed: bool = matches!(
+            tx.query_row(
+                "SELECT COUNT(*) FROM arts WHERE source = ?1",
+                [&source],
+                |row| row.get::<_, i64>(0)
+            ),
+            Ok(count) if count > 0
+        );
+        tx.execute(
+            "INSERT INTO arts
+                (source, title, content, author, copies, nsfw, origin, created_at, added_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'seed', ?7, ?8)
+             ON CONFLICT(source) DO UPDATE SET
+                title = excluded.title,
+                content = excluded.content,
+                author = excluded.author,
+                copies = excluded.copies,
+                nsfw = excluded.nsfw,
+                created_at = excluded.created_at",
+            rusqlite::params![
+                source,
+                art.title,
+                art.content,
+                art.author,
+                art.copies,
+                i64::from(art.nsfw),
+                art.created_at,
+                now
+            ],
+        )
+        .map_err(|e| AppError::Db(format!("upsert seed art {}: {e}", art.post_id)))?;
+        if existed {
+            updated += 1;
+        } else {
+            inserted += 1;
         }
-        inserted += 1;
         let id: i64 = tx
             .query_row("SELECT id FROM arts WHERE source = ?1", [source], |row| {
                 row.get(0)
@@ -170,8 +187,41 @@ pub fn upsert_seed(conn: &Connection, arts: &[SeedArt]) -> Result<(i64, i64), Ap
 
     tx.commit()
         .map_err(|e| AppError::Db(format!("коммит upsert_seed: {e}")))?;
-    Ok((inserted, skipped))
+    Ok((inserted, updated))
 }
+
+/// Создать пользовательскую категорию: существующий слаг возвращаем как есть,
+/// дублей-синонимов в словаре не заводим.
+pub fn create_category(conn: &Connection, title: &str) -> Result<CategoryDto, AppError> {
+    let title = title.trim();
+    if title.is_empty() {
+        return Err(AppError::Validation("название категории пустое".into()));
+    }
+    if title.chars().count() > MAX_CATEGORY_TITLE_CHARS {
+        return Err(AppError::Validation(format!(
+            "название категории длиннее {MAX_CATEGORY_TITLE_CHARS} символов"
+        )));
+    }
+    let slug = slugify(title);
+    if slug.is_empty() {
+        return Err(AppError::Validation(
+            "название категории не содержит букв или цифр".into(),
+        ));
+    }
+    if let Some(existing) = read::category_by_slug(conn, &slug)? {
+        return Ok(existing);
+    }
+    conn.execute(
+        "INSERT INTO categories (slug, title, kind, sort) VALUES (?1, ?2, 'custom', 0)",
+        rusqlite::params![slug, title],
+    )
+    .map_err(|e| AppError::Db(format!("insert category: {e}")))?;
+    read::category_by_slug(conn, &slug)?
+        .ok_or_else(|| AppError::Db("созданная категория не найдена".into()))
+}
+
+/// Предел длины названия пользовательской категории.
+const MAX_CATEGORY_TITLE_CHARS: usize = 40;
 
 /// Нормализация текста арта: trim каждой строки и пустых краёв.
 /// Переводы строк внутри арта значимы и сохраняются как есть.

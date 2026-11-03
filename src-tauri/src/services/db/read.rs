@@ -130,6 +130,25 @@ pub fn get(conn: &Connection, id: i64) -> Result<Option<ArtDto>, AppError> {
     }
 }
 
+/// Категория по слагу: дедупликация словаря при сиде и создании пользователем.
+pub fn category_by_slug(conn: &Connection, slug: &str) -> Result<Option<CategoryDto>, AppError> {
+    conn.query_row(
+        "SELECT id, slug, title, kind, sort FROM categories WHERE slug = ?1",
+        [slug],
+        |row| {
+            Ok(CategoryDto {
+                id: row.get(0)?,
+                slug: row.get(1)?,
+                title: row.get(2)?,
+                kind: row.get(3)?,
+                sort: row.get(4)?,
+            })
+        },
+    )
+    .optional()
+    .map_err(|e| AppError::Db(format!("category_by_slug {slug}: {e}")))
+}
+
 /// Категории работы: чипы карточки и экрана добавления.
 pub fn categories_of(conn: &Connection, art_id: i64) -> Result<Vec<CategoryDto>, AppError> {
     let mut stmt = conn

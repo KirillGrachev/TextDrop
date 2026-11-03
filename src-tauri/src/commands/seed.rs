@@ -33,9 +33,9 @@ pub async fn run_seed_background(handle: AppHandle) -> Result<SeedSummaryDto, Ap
     match result {
         Ok(summary) => {
             tracing::info!(
-                "сидирование завершено: добавлено {}, пропущено {}",
+                "сидирование завершено: добавлено {}, обновлено {}",
                 summary.inserted,
-                summary.skipped
+                summary.updated
             );
             Ok(summary)
         }

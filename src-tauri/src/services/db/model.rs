@@ -64,12 +64,12 @@ pub struct AddArtInput {
     pub nsfw: bool,
 }
 
-/** Итог сидирования: сколько добавлено и пропущено как уже существующие. */
+/** Итог сидирования: сколько добавлено и сколько существующих освежено. */
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SeedSummaryDto {
     pub inserted: i64,
-    pub skipped: i64,
+    pub updated: i64,
     pub total: i64,
 }
 

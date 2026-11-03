@@ -66,7 +66,7 @@ fn parse_card(wrapper: &ElementRef, tag_names: &HashMap<i64, String>) -> Option<
     let element = card.value();
 
     let post_id = element.attr("data-post-id")?.trim().parse::<i64>().ok()?;
-    let content = write::trim_art_content(element.attr("data-copy-text")?);
+    let content = write::trim_art_content(&decode_copy_text(element.attr("data-copy-text")?));
     if content.is_empty() {
         return None;
     }
@@ -138,6 +138,36 @@ fn kind_of(name: &str) -> &'static str {
     } else {
         "region"
     }
+}
+
+/// Реконструкция переносов строк арта.
+///
+/// Источник публикует работы в атрибуте `data-copy-text` БЕЗ переносов:
+/// строки разделены обычными пробелами (новости сайта теряют `\n` в атрибутах,
+/// и собственный copy-скрипт сайта отдаёт ту же однострочную строку).
+/// Блочная графика (█▒░─) не содержит пробелов ВНУТРИ строки, поэтому для неё
+/// переносы восстанавливаются разбиением по пробелам. Арты-предложения
+/// (слова с пробелами) не трогаем: эвристика по доле «блочных» строк отличает
+/// графику от текста и зафиксирована тестами на фикстуре.
+fn decode_copy_text(raw: &str) -> String {
+    let candidates: Vec<&str> = raw.split(' ').collect();
+    if candidates.len() < 2 {
+        return raw.to_string();
+    }
+    let blockish = candidates
+        .iter()
+        .filter(|line| line.chars().any(is_block_char))
+        .count();
+    if blockish * 10 >= candidates.len() * 6 {
+        candidates.join("\n")
+    } else {
+        raw.to_string()
+    }
+}
+
+/// Символы блочной графики: рамки, половинки, брилли (Box Drawing / Block Elements / Braille).
+fn is_block_char(ch: char) -> bool {
+    matches!(ch, '\u{2500}'..='\u{259f}' | '\u{25a0}'..='\u{25ff}' | '\u{2800}'..='\u{28ff}')
 }
 
 /// Селекторы статичны: падение здесь означало бы опечатку в коде, а не в вёрстке.
@@ -218,6 +248,35 @@ mod tests {
             );
             assert!(!art.content.starts_with('\n') && !art.content.ends_with('\n'));
         }
+    }
+
+    #[test]
+    fn line_breaks_are_reconstructed_for_block_arts() {
+        let arts = parse_browse(FIXTURE, &tag_names()).unwrap();
+        let cases = [(3790, 11), (2409, 13), (1489, 12)];
+        for (post_id, lines) in cases {
+            let art = arts.iter().find(|art| art.post_id == post_id).unwrap();
+            assert_eq!(
+                art.content.lines().count(),
+                lines,
+                "арт {post_id} восстановлен построчно"
+            );
+            assert!(
+                !art.content.lines().any(|line| line.is_empty()),
+                "арт {post_id} без пустых строк внутри"
+            );
+        }
+    }
+
+    #[test]
+    fn sentence_arts_keep_their_spaces() {
+        let arts = parse_browse(FIXTURE, &tag_names()).unwrap();
+        let sentence = arts
+            .iter()
+            .find(|art| art.content.starts_with("Good game"))
+            .expect("в фикстуре есть арт-предложение");
+        assert_eq!(sentence.content.lines().count(), 1);
+        assert!(sentence.content.contains(' '));
     }
 
     #[test]
