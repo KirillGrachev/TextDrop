@@ -59,8 +59,9 @@ jobs:
           prerelease: false
           args: ${{ matrix.args }}
 
-      - name: Upload artifacts (manual run)
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+      # Дубль бандлов артефактами рана: на странице рана всегда видно,
+      # что именно собралось, даже когда ассеты ушли в draft-релиз.
+      - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: installers-${{ matrix.os }}
