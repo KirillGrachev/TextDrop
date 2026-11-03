@@ -1,35 +1,61 @@
-// Плоский конфиг ESLint: react + typescript, правила hooks и react-refresh.
-// Тесты лежат рядом с кодом (__tests__), поэтому vitest-глобалы разрешены там явно.
-import js from '@eslint/js';
+// Плоский конфиг ESLint в стиле PhoneBook: typescript-плагин без обвязок,
+// ослабления для тестов и node-глобалы для конфигов сборки.
+import tsParser from '@typescript-eslint/parser';
+import tsPlugin from '@typescript-eslint/eslint-plugin';
 import globals from 'globals';
-import tseslint from 'typescript-eslint';
-import pluginReactHooks from 'eslint-plugin-react-hooks';
-import pluginReactRefresh from 'eslint-plugin-react-refresh';
 
-export default tseslint.config(
-  { ignores: ['dist', 'src-tauri/target', 'eslint.config.js'] },
-  js.configs.recommended,
-  ...tseslint.configs.recommended,
+export default [
   {
-    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'src-tauri/**', 'scripts/**'],
+  },
+  {
+    files: ['**/*.{ts,tsx}'],
     languageOptions: {
-      globals: { ...globals.browser },
-      ecmaVersion: 2022,
+      parser: tsParser,
+      parserOptions: {
+        ecmaVersion: 'latest',
+        sourceType: 'module',
+        ecmaFeatures: { jsx: true },
+      },
+      globals: {
+        ...globals.browser,
+        ...globals.es2022,
+      },
     },
     plugins: {
-      'react-hooks': pluginReactHooks,
-      'react-refresh': pluginReactRefresh,
+      '@typescript-eslint': tsPlugin,
     },
     rules: {
-      ...pluginReactHooks.configs.recommended.rules,
-      'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
-      '@typescript-eslint/consistent-type-imports': 'error',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      ...tsPlugin.configs.recommended.rules,
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
+      ],
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/consistent-type-imports': ['warn', { prefer: 'type-imports', fixStyle: 'inline-type-imports' }],
+      'no-console': ['warn', { allow: ['warn', 'error'] }],
+      'no-debugger': 'error',
+      eqeqeq: ['error', 'smart'],
+      'no-var': 'error',
+      'prefer-const': 'error',
+      'object-shorthand': 'error',
     },
   },
   {
-    files: ['src/**/__tests__/**/*.{ts,tsx}'],
-    languageOptions: { globals: { ...globals.browser, ...globals.node } },
-    rules: { 'react-refresh/only-export-components': 'off' },
+    // Тесты и сетапы: ослабляем ограничения (jsdom-заглушки, any в моках).
+    files: ['**/*.test.{ts,tsx}', 'src/test/setup.ts'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+      'no-console': 'off',
+    },
   },
-);
+  {
+    // Node-контекст конфигов сборки.
+    files: ['*.config.{ts,mts}'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+  },
+];

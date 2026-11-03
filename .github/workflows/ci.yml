@@ -8,11 +8,11 @@ on:
 jobs:
   frontend:
     name: Frontend (typecheck, lint, tests)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -27,14 +27,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # Пиннуем образы: ubuntu-latest мигрирует на 26-ю версию (анонс 2026-10),
+        # сюрпризы посреди проекта не нужны.
+        os: [ubuntu-24.04, windows-2025]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Фронтенд собирается ДО cargo: макрос tauri::generate_context!
       # встраивает ассеты из frontendDist (../dist), а dist/ в git не хранится.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
