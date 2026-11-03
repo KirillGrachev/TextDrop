@@ -6,3 +6,8 @@ import type { CategoryDto } from '@/api/contracts';
 export async function listCategories(): Promise<CategoryDto[]> {
   return invokeCommand<CategoryDto[]>('list_categories');
 }
+
+/** Создать пользовательскую категорию: существующий слаг вернётся как есть. */
+export async function createCategory(title: string): Promise<CategoryDto> {
+  return invokeCommand<CategoryDto>('create_category', { title });
+}

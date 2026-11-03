@@ -1,21 +1,25 @@
 import { useMemo, useState } from 'react';
-import { Send } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Plus, Send } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { addArt } from '@/api/arts';
+import { createCategory } from '@/api/categories';
+import { useCategories, catalogKeys } from '@/hooks/useCatalog';
 import { describeError } from '@/lib/errors';
 import { cn } from '@/lib/utils';
-import { useCategories } from '@/hooks/useCatalog';
 
 /**
  * Добавление арта: заголовок, редактор с номерами строк, живое превью,
- * категории-чипы и флаг 18+. Запись идёт в локальную базу (команда add_art).
+ * категории-чипы с созданием своих и флаг 18+.
+ * Запись идёт в локальную базу (команда `add_art`), без сервера.
  */
 export function AddView() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { data: categories } = useCategories();
 
   const [title, setTitle] = useState('');
@@ -23,6 +27,7 @@ export function AddView() {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [nsfw, setNsfw] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [newCategory, setNewCategory] = useState('');
 
   const lineCount = useMemo(() => Math.max(content.split('\n').length, 5), [content]);
 
@@ -36,6 +41,23 @@ export function AddView() {
       }
       return next;
     });
+  }
+
+  /** Создать категорию и сразу выбрать её: результат виден в один клик. */
+  async function createCategoryFromInput() {
+    const name = newCategory.trim();
+    if (!name) {
+      return;
+    }
+    try {
+      const category = await createCategory(name);
+      await queryClient.invalidateQueries({ queryKey: catalogKeys.categories });
+      setSelected((previous) => new Set(previous).add(category.id));
+      setNewCategory('');
+    } catch (error) {
+      const normalized = describeError(error);
+      toast.error(t(`errors.${normalized.code}`, normalized.message));
+    }
   }
 
   async function submit() {
@@ -98,9 +120,13 @@ export function AddView() {
 
         <aside className="rounded-xl border border-border bg-background/60 p-4">
           <div className="text-sm font-bold mb-3">{t('add.preview')}</div>
-          <pre className="art-pre text-[12px] text-foreground/80 overflow-auto max-h-[220px]">
-            {content || '  /\\_/\\\n ( • ᴥ • )\n  /|   |\\'}
-          </pre>
+          {content.trim() ? (
+            <pre className="art-pre text-[12px] text-foreground/80 overflow-auto max-h-[220px]">
+              {content}
+            </pre>
+          ) : (
+            <div className="text-sm text-muted/70 leading-relaxed">{t('add.previewEmpty')}</div>
+          )}
         </aside>
       </div>
 
@@ -123,16 +149,59 @@ export function AddView() {
             </button>
           ))}
         </div>
+
+        <div className="flex items-center gap-2 max-w-[460px]">
+          <input
+            value={newCategory}
+            onChange={(event) => setNewCategory(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                void createCategoryFromInput();
+              }
+            }}
+            placeholder={t('add.categoryPlaceholder')}
+            className="flex-1 h-9 px-3 rounded-lg bg-card border border-border text-sm font-medium text-foreground
+                       placeholder:text-muted/60 focus:outline-2 focus:outline-primary/60"
+          />
+          <button
+            type="button"
+            onClick={() => void createCategoryFromInput()}
+            disabled={!newCategory.trim()}
+            className="h-9 px-4 inline-flex items-center gap-1.5 rounded-lg bg-primary-soft text-primary
+                       text-sm font-bold hover:brightness-95 transition disabled:opacity-50 disabled:pointer-events-none"
+          >
+            <Plus size={15} />
+            {t('add.createCategory')}
+          </button>
+        </div>
       </div>
 
       <div className="flex items-center gap-4">
         <label className="flex items-center gap-2 text-sm font-semibold text-muted cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={nsfw}
-            onChange={(event) => setNsfw(event.target.checked)}
-            className="w-4 h-4 accent-[#2f6bff]"
-          />
+          <span
+            role="switch"
+            aria-checked={nsfw}
+            tabIndex={0}
+            onClick={() => setNsfw((value) => !value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                setNsfw((value) => !value);
+              }
+            }}
+            className={cn(
+              'w-10 h-6 rounded-full p-0.5 transition-colors',
+              nsfw ? 'bg-primary' : 'bg-border',
+            )}
+          >
+            <span
+              className={cn(
+                'block w-5 h-5 rounded-full bg-white shadow transition-transform',
+                nsfw && 'translate-x-4',
+              )}
+            />
+          </span>
           {t('add.nsfw')}
         </label>
 

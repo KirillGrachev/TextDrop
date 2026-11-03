@@ -1,13 +1,21 @@
 {
-  "app": { "title": "TextDrop" },
+  "app": {
+    "title": "TextDrop"
+  },
   "nav": {
     "home": "Home",
     "catalog": "Catalog",
     "add": "Add art",
     "about": "About"
   },
-  "window": { "minimize": "Minimize", "maximize": "Maximize", "close": "Close" },
-  "splash": { "loading": "Loading catalog…" },
+  "window": {
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "close": "Close"
+  },
+  "splash": {
+    "loading": "Loading catalog…"
+  },
   "home": {
     "heroLine1": "Text art",
     "heroLine2": "made",
@@ -29,9 +37,12 @@
     "emptyHint": "Once the catalog is seeded, arts will show up here.",
     "retrySeed": "Retry seeding",
     "nsfwShow": "18+ content",
-    "total": "Arts: {{count}}"
+    "total": "Arts: {{count}}",
+    "sortAria": "Sorting"
   },
-  "card": { "copy": "Copy" },
+  "card": {
+    "copy": "Copy"
+  },
   "art": {
     "back": "Back to catalog",
     "copy": "Copy text",
@@ -50,7 +61,10 @@
     "categories": "Categories",
     "nsfw": "Adults only (18+)",
     "submit": "Add to collection",
-    "success": "Added to collection"
+    "success": "Added to collection",
+    "createCategory": "Create",
+    "categoryPlaceholder": "New category, e.g. Cats",
+    "previewEmpty": "The preview shows up here once you start typing."
   },
   "gate": {
     "title": "Age confirmation",
@@ -65,7 +79,9 @@
     "language": "Interface language",
     "description": "A local text-art catalog. No servers: the collection lives on your machine.",
     "license": "MIT License",
-    "close": "Close"
+    "close": "Close",
+    "refresh": "Refresh catalog from the source",
+    "refreshResult": "New arts: {{inserted}}, updated: {{updated}}"
   },
   "seed": {
     "firstRun": "Seeding the catalog…",

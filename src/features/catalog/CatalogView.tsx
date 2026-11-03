@@ -7,6 +7,7 @@ import { ArtCard } from '@/components/ArtCard';
 import { CategoryChips } from '@/components/CategoryChips';
 import { FirstRunOverlay, RetryButton } from '@/components/FirstRunOverlay';
 import { NsfwGateModal } from '@/components/NsfwGateModal';
+import { Select } from '@/components/ui/Select';
 import { useArtsSearch, useCategories } from '@/hooks/useCatalog';
 import { useSeedStatus } from '@/hooks/useSeedStatus';
 import { cn } from '@/lib/utils';
@@ -98,16 +99,16 @@ export function CatalogView() {
           activeId={categoryId}
           onSelect={setCategoryId}
         />
-        <select
-          aria-label={t('catalog.sortPopular')}
+        <Select
+          ariaLabel={t('catalog.sortAria')}
           value={sort}
-          onChange={(event) => setSort(event.target.value as 'popular' | 'new')}
-          className="ml-auto h-9 px-3 rounded-lg bg-card border border-border text-sm font-semibold text-foreground
-                     focus:outline-2 focus:outline-primary/60"
-        >
-          <option value="popular">{t('catalog.sortPopular')}</option>
-          <option value="new">{t('catalog.sortNew')}</option>
-        </select>
+          onChange={setSort}
+          options={[
+            { value: 'popular', label: t('catalog.sortPopular') },
+            { value: 'new', label: t('catalog.sortNew') },
+          ]}
+          className="ml-auto"
+        />
       </div>
 
       {page.data && page.data.total > 0 && (

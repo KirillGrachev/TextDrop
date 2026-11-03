@@ -55,10 +55,10 @@ export interface AddArtInput {
   nsfw: boolean;
 }
 
-/** Итог сидирования: сколько добавлено и пропущено как уже существующие. */
+/** Итог сидирования: сколько добавлено и сколько существующих освежено. */
 export interface SeedSummaryDto {
   inserted: number;
-  skipped: number;
+  updated: number;
   total: number;
 }
 

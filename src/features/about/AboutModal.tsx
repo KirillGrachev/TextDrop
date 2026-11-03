@@ -1,17 +1,24 @@
+import { useQuery } from '@tanstack/react-query';
+import { RefreshCw } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 
 import { appVersion } from '@/api/system';
+import { seedRun } from '@/api/seed';
 import { isTauri } from '@/api/backend';
 import { Modal } from '@/components/ui/Modal';
+import { describeError } from '@/lib/errors';
 import { cn } from '@/lib/utils';
 import { useAppStore, type LanguageCode } from '@/store/useAppStore';
-import { useQuery } from '@tanstack/react-query';
 
 /** «О программе»: версия, переключатель языка и пара слов о продукте. */
 export function AboutModal({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const language = useAppStore((state) => state.language);
   const setLanguage = useAppStore((state) => state.setLanguage);
+
+  const [refreshing, setRefreshing] = useState(false);
 
   // В браузере IPC нет: показываем версию фронта из package-метаданных vite.
   const { data: version } = useQuery({
@@ -62,6 +69,31 @@ export function AboutModal({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="text-xs text-muted/80">{t('about.license')} · © Kirill Grachev, 2026</div>
+
+        <button
+          type="button"
+          disabled={refreshing || !isTauri()}
+          onClick={() => {
+            setRefreshing(true);
+            seedRun()
+              .then((summary) =>
+                toast.success(
+                  t('about.refreshResult', {
+                    inserted: summary.inserted,
+                    updated: summary.updated,
+                  }),
+                ),
+              )
+              .catch((error) => toast.error(describeError(error).message))
+              .finally(() => setRefreshing(false));
+          }}
+          className="h-10 px-4 inline-flex items-center gap-2 rounded-lg bg-background border border-border
+                     text-sm font-semibold text-foreground hover:border-primary/40 transition
+                     disabled:opacity-50 disabled:pointer-events-none w-fit"
+        >
+          <RefreshCw size={15} className={cn(refreshing && 'animate-spin')} />
+          {t('about.refresh')}
+        </button>
       </div>
     </Modal>
   );
