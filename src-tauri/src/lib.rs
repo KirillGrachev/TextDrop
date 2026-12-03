@@ -13,7 +13,7 @@
 pub mod commands;
 pub mod state;
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use tauri::Manager;
@@ -80,11 +80,11 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 /// Initialize tracing, build the window, the state and the first seed.
 ///
-/// The default log filter is `textdrop=debug,textdrop_catalog=debug,info`:
-/// our own modules are verbose in debug builds, foreign crates only log at
-/// info and above. `RUST_LOG` overrides it.
+/// The default log filter is `textdrop=info,textdrop_catalog=info,warn`: our
+/// own modules log their decisions, foreign crates stay quiet unless something
+/// is wrong. `RUST_LOG` overrides it.
 pub fn run() {
-    let builder = tauri::Builder::default()
+    tauri::Builder::default()
         // Registered first: a second launch must be handed to the running
         // instance before any window or database is created.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
