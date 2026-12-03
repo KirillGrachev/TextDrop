@@ -45,7 +45,11 @@ lockfile is refreshed, and commit it.
    `CHANGELOG.md`.
 3. Write `docs/release-notes/vX.Y.Z.md` from
    [RELEASE_NOTES_TEMPLATE.md](RELEASE_NOTES_TEMPLATE.md). Every change bullet
-   ends with the commit link that produced it.
+   ends with the commit link that produced it. Check the links afterwards: a
+   draft release has no public tag page, so `releases/tag/vPREVIOUS` and
+   `compare/vPREVIOUS...vX.Y.Z` return 404 for everyone outside the repository.
+   When the previous version was never published, link the commit it was built
+   from instead.
 4. Run the manual window checklist in [TESTING.md](TESTING.md) on Windows and
    Linux, and record the result.
 5. Tag and push an annotated tag on the merged commit:

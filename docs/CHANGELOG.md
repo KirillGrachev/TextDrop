@@ -106,7 +106,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [0.1.0] - 2026-11-03
 
-Initial tagged build. Not published as a stable release.
+Initial CI build, never published as a release. The installers stayed a draft
+and no `v0.1.0` tag remains on the remote, so this entry links to the commit the
+build came from.
 
 ### Added
 
@@ -125,5 +127,5 @@ Initial tagged build. Not published as a stable release.
 - CodeQL for the TypeScript frontend and a tag-driven installer workflow.
 
 [Unreleased]: https://github.com/KirillGrachev/TextDrop/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/KirillGrachev/TextDrop/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/KirillGrachev/TextDrop/releases/tag/v0.1.0
+[0.2.0]: https://github.com/KirillGrachev/TextDrop/compare/f734f0bdc1c72c7d792e2761738a024800a677a8...v0.2.0
+[0.1.0]: https://github.com/KirillGrachev/TextDrop/tree/f734f0bdc1c72c7d792e2761738a024800a677a8
