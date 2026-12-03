@@ -29,12 +29,26 @@ describe('ArtCard', () => {
   it('never nests a button inside another button', () => {
     const { container } = renderWithProviders(<ArtCard art={art} />);
     expect(container.querySelectorAll('button button')).toHaveLength(0);
-    expect(container.querySelectorAll('button')).toHaveLength(2);
+    // open, favourite, copy
+    expect(container.querySelectorAll('button')).toHaveLength(3);
   });
 
   it('labels the open action with the art title and formats the counter', () => {
     renderWithProviders(<ArtCard art={art} />);
     expect(screen.getByRole('button', { name: 'Open Cat' })).toBeInTheDocument();
     expect(screen.getByText('1.2k')).toBeInTheDocument();
+  });
+
+  it('shows the title as text, not only in the aria label', () => {
+    renderWithProviders(<ArtCard art={art} />);
+    expect(screen.getByText('Cat')).toBeInTheDocument();
+  });
+
+  it('exposes the favourite mark as a pressed state', () => {
+    renderWithProviders(<ArtCard art={{ ...art, favorite: true }} />);
+    expect(screen.getByRole('button', { name: 'Remove from favourites' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 });

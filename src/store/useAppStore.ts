@@ -1,3 +1,4 @@
+import { detectLanguage } from '@/lib/i18n';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
@@ -20,12 +21,22 @@ interface AppStoreState {
   nsfwAgeConfirmedAt: number | null;
   /** About modal is open. */
   aboutOpen: boolean;
+  /**
+   * A pending request to focus the catalog search field.
+   *
+   * Ctrl/Cmd+K is handled by the shell, but the catalog is a lazy route: the
+   * field does not exist yet when the shortcut fires. The screen consumes the
+   * request when it mounts instead of the shell guessing a frame to focus on.
+   */
+  searchFocusPending: boolean;
   setTheme: (theme: ThemeName) => void;
   setLanguage: (language: LanguageCode) => void;
   setAnimationsEnabled: (enabled: boolean) => void;
   unlockNsfw: (age: number) => boolean;
   lockNsfw: () => void;
   setAboutOpen: (open: boolean) => void;
+  requestSearchFocus: () => void;
+  clearSearchFocus: () => void;
 }
 
 /**
@@ -39,11 +50,12 @@ export const useAppStore = create<AppStoreState>()(
   persist(
     (set) => ({
       theme: 'system',
-      language: 'ru',
+      language: detectLanguage(),
       animationsEnabled: true,
       nsfwUnlocked: false,
       nsfwAgeConfirmedAt: null,
       aboutOpen: false,
+      searchFocusPending: false,
       setTheme: (theme) => set({ theme }),
       setLanguage: (language) => set({ language }),
       setAnimationsEnabled: (animationsEnabled) => set({ animationsEnabled }),
@@ -56,6 +68,8 @@ export const useAppStore = create<AppStoreState>()(
       },
       lockNsfw: () => set({ nsfwUnlocked: false, nsfwAgeConfirmedAt: null }),
       setAboutOpen: (aboutOpen) => set({ aboutOpen }),
+      requestSearchFocus: () => set({ searchFocusPending: true }),
+      clearSearchFocus: () => set({ searchFocusPending: false }),
     }),
     {
       name: 'textdrop-store',

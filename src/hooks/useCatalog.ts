@@ -1,8 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { getArt, listSimilar, reportCopy, searchArts } from '@/api/arts';
+import {
+  deleteArt,
+  getArt,
+  listSimilar,
+  reportCopy,
+  searchArts,
+  setFavorite,
+  updateArt,
+} from '@/api/arts';
 import { listCategories } from '@/api/categories';
-import type { SearchParamsDto } from '@/api/contracts';
+import type { SearchParamsDto, UpdateArtInput } from '@/api/contracts';
 
 /** Catalog query keys: shared so seeding and copying can invalidate them. */
 export const catalogKeys = {
@@ -73,6 +81,45 @@ export function useReportCopy() {
     mutationFn: (id: number) => reportCopy(id),
     onSuccess: (_result, id) => {
       void queryClient.invalidateQueries({ queryKey: catalogKeys.art(id) });
+      void queryClient.invalidateQueries({ queryKey: catalogKeys.searchRoot });
+    },
+  });
+}
+
+/** Everything a write has to refresh: the card, the pages and the rail. */
+function useInvalidateArt() {
+  const queryClient = useQueryClient();
+  return (id: number) => {
+    void queryClient.invalidateQueries({ queryKey: catalogKeys.art(id) });
+    void queryClient.invalidateQueries({ queryKey: catalogKeys.searchRoot });
+  };
+}
+
+/** Mark or unmark a favourite, then refresh what the user can see. */
+export function useSetFavorite() {
+  const invalidate = useInvalidateArt();
+  return useMutation({
+    mutationFn: ({ id, favorite }: { id: number; favorite: boolean }) => setFavorite(id, favorite),
+    onSuccess: (_result, variables) => invalidate(variables.id),
+  });
+}
+
+/** Edit a work the user added. */
+export function useUpdateArt() {
+  const invalidate = useInvalidateArt();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: number; input: UpdateArtInput }) => updateArt(id, input),
+    onSuccess: (_result, variables) => invalidate(variables.id),
+  });
+}
+
+/** Delete a work the user added and drop it from every cached page. */
+export function useDeleteArt() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => deleteArt(id),
+    onSuccess: (_result, id) => {
+      queryClient.removeQueries({ queryKey: catalogKeys.art(id) });
       void queryClient.invalidateQueries({ queryKey: catalogKeys.searchRoot });
     },
   });

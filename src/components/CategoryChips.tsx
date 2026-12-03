@@ -42,6 +42,7 @@ function Chip({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={cn(
         'px-4 h-9 inline-flex items-center rounded-full text-sm font-semibold transition-colors',

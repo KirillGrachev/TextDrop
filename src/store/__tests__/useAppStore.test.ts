@@ -10,6 +10,7 @@ beforeEach(() => {
     nsfwUnlocked: false,
     nsfwAgeConfirmedAt: null,
     aboutOpen: false,
+    searchFocusPending: false,
   });
 });
 
@@ -47,6 +48,7 @@ describe('persisted settings', () => {
     expect(persisted).toEqual({ theme: 'dark', language: 'ru', animationsEnabled: true });
     expect(persisted).not.toHaveProperty('nsfwUnlocked');
     expect(persisted).not.toHaveProperty('aboutOpen');
+    expect(persisted).not.toHaveProperty('searchFocusPending');
   });
 
   it('stores language and animation preferences', () => {
@@ -54,5 +56,14 @@ describe('persisted settings', () => {
     useAppStore.getState().setAnimationsEnabled(false);
     expect(useAppStore.getState().language).toBe('en');
     expect(useAppStore.getState().animationsEnabled).toBe(false);
+  });
+});
+
+describe('catalog search focus request', () => {
+  it('is raised by the shortcut and consumed once', () => {
+    useAppStore.getState().requestSearchFocus();
+    expect(useAppStore.getState().searchFocusPending).toBe(true);
+    useAppStore.getState().clearSearchFocus();
+    expect(useAppStore.getState().searchFocusPending).toBe(false);
   });
 });
