@@ -3,8 +3,10 @@ import { useEffect } from 'react';
 import { isTauri } from '@/api/backend';
 
 /**
- * Помечает окружение на <html data-env="desktop|browser">: демо-режим браузера
- * отличается от десктопа (нет IPC), часть UI скрывается по этому признаку.
+ * Mark the environment on `<html data-env="desktop|browser">`.
+ *
+ * The browser demo has no window controls and no OS clipboard plugin, so a few
+ * affordances key off this attribute instead of branching in every component.
  */
 export function useDesktopEnvironment(): void {
   useEffect(() => {
