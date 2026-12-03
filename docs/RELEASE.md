@@ -1,0 +1,112 @@
+# Release process
+
+## Version
+
+One version for the whole product, declared in four places:
+
+| File | Field |
+| --- | --- |
+| `package.json` | `version` |
+| `src-tauri/tauri.conf.json` | `version` |
+| `src-tauri/Cargo.toml` | `[package] version` |
+| `src-tauri/catalog/Cargo.toml` | `[package] version` |
+
+`npm run check:version` fails when they diverge, and the release workflow runs
+it before anything is built. Update [CHANGELOG.md](CHANGELOG.md) in the same
+commit.
+
+`Cargo.lock` records both crate versions: run
+`cargo check --manifest-path src-tauri/Cargo.toml` after the bump so the
+lockfile is refreshed, and commit it.
+
+## Checklist
+
+1. Land all changes on `main` with green CI.
+2. Bump the version in the four files, refresh `Cargo.lock`, update
+   `CHANGELOG.md`.
+3. Write `docs/release-notes/vX.Y.Z.md` from
+   [RELEASE_NOTES_TEMPLATE.md](RELEASE_NOTES_TEMPLATE.md). Every change bullet
+   ends with the commit link that produced it.
+4. Run the manual window checklist in [TESTING.md](TESTING.md) on Windows and
+   Linux, and record the result.
+5. Tag and push:
+
+   ```bash
+   git tag v0.1.0
+   git push origin v0.1.0
+   ```
+
+6. The `Release` workflow verifies the tag against `package.json`, then builds
+   the installers on Windows and Linux and attaches them to a **draft**
+   release.
+7. Open the draft, paste the notes, check the assets, and publish.
+
+A tag that does not match the declared version fails the `verify` job, and no
+installer is built. That is deliberate: an installer whose file name, About
+dialog and binary disagree is worse than a failed run.
+
+## Workflow
+
+`.github/workflows/release.yml`:
+
+| Job | Runner | Produces |
+| --- | --- | --- |
+| `verify` | `ubuntu-24.04` | Version consistency and the tag gate |
+| `bundle` (Windows) | `windows-2025` | NSIS `.exe` and MSI `.msi` |
+| `bundle` (Linux) | `ubuntu-24.04` | AppImage and `.deb` |
+
+- Every action is pinned to a verified commit SHA, including `tauri-action`.
+- `contents: write` is declared once, at the workflow level, and this is the
+  only workflow that holds it.
+- `cancel-in-progress` is false: a half-published release is worse than a slow
+  one.
+- `workflow_dispatch` builds the same bundles as run artifacts without creating
+  a release, which is how you test the pipeline.
+
+## Release assets
+
+| Asset | Contents |
+| --- | --- |
+| `TextDrop_X.Y.Z_x64-setup.exe` | NSIS installer for Windows x64 |
+| `TextDrop_X.Y.Z_x64_en-US.msi` | MSI payload for managed deployment |
+| `TextDrop_X.Y.Z_amd64.AppImage` | Portable Linux build |
+| `TextDrop_X.Y.Z_amd64.deb` | Debian/Ubuntu package |
+
+The same files are also uploaded as run artifacts (`installers-<os>`), so the
+run page always shows what was built even when the assets went into a draft.
+
+macOS is not built. `bundle.targets` is `all` for local builds, but CI restricts
+the list per platform and no Mac runner is in the matrix.
+
+## Code signing
+
+**Artifacts are not signed.** There is no Authenticode certificate and no Apple
+Developer identity on this project.
+
+- Windows SmartScreen shows a warning for an unsigned, low-reputation
+  installer. The MSI is not exempt.
+- macOS Gatekeeper would refuse an unsigned, unnotarized bundle; this is one of
+  the reasons macOS is not shipped.
+- Linux packages are unsigned as well; verify the artifact against the run that
+  produced it.
+
+Until signing exists, the integrity story is: the tag, the CI run log and the
+release assets are all produced by the same public workflow from a pinned
+toolchain. If you add a certificate, keep it in the platform secret store and
+pass it through repository secrets — never commit a `.pfx`, a key or a
+provisioning profile.
+
+## Rollback
+
+There is no in-place downgrade for the database. To roll a user back:
+
+1. Install the older build.
+2. Restore `textdrop.db.pre-v{N}` over `textdrop.db`, or move the data directory
+   aside and let the app reseed.
+
+An older build refuses a newer schema with `DB_ERROR` rather than misreading
+it, so step 2 is mandatory when a migration was applied.
+
+To withdraw a release: unpublish it on GitHub (the tag stays), and add a note to
+`CHANGELOG.md` explaining which version replaces it. Do not delete and re-push
+a tag that other people may have fetched — cut a new patch version instead.
