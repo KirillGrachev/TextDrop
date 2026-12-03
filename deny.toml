@@ -24,6 +24,12 @@ allow = [
     "CC0-1.0",
     "0BSD",
     "Unlicense",
+    # Boost Software License: clipboard-win and error-code, reached through the
+    # clipboard plugin on Windows. Permissive, attribution-only.
+    "BSL-1.0",
+    # Community Data License Agreement, Permissive 2.0: webpki-roots ships the
+    # Mozilla root programme as data under this licence. Permissive.
+    "CDLA-Permissive-2.0",
 ]
 confidence-threshold = 0.9
 
