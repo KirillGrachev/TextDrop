@@ -62,7 +62,9 @@ lockfile is refreshed, and commit it.
 6. The `Release` workflow verifies the tag against `package.json`, then builds
    the installers on Windows and Linux and attaches them to a **draft**
    release.
-7. Open the draft, paste the notes, check the assets, and publish.
+7. Open the draft, paste the notes file verbatim, check the assets against the
+   checksum files, and publish. The body carries no title heading: the release
+   name is the tag, and GitHub already shows it.
 
 A tag that does not match the declared version fails the `verify` job, and no
 installer is built. That is deliberate: an installer whose file name, About
