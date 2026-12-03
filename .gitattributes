@@ -1,0 +1,24 @@
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.bmp binary
+*.zip binary
+*.7z binary
+
+# Generated: never hand-merged, keep the version the generator produced.
+package-lock.json -diff linguist-generated=true
+src-tauri/Cargo.lock -diff linguist-generated=true
+src-tauri/gen/schemas/*.json -diff linguist-generated=true
+
+# Test fixture is a captured upstream page, not authored source. Keep the
+# bytes exactly as captured: the parser asserts on the text it contains.
+src-tauri/catalog/tests/fixtures/*.html -text -diff linguist-vendored=true
