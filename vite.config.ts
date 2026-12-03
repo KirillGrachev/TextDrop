@@ -28,6 +28,10 @@ export default defineConfig({
   },
   clearScreen: false,
   server: {
+    // Bound to every interface so the browser demo can also be opened from a
+    // container or another device on the network. Only the demo catalog is
+    // served: there is no local data behind this port.
+    host: true,
     port: 1420,
     strictPort: true,
     watch: { ignored: ['**/src-tauri/**'] },
