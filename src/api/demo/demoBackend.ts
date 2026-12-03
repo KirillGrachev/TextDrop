@@ -414,6 +414,7 @@ function importCatalog(): ImportSummaryDto {
 const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   ping: () => 'pong',
   app_version: () => `${__APP_VERSION__} (browser demo)`,
+  log_directory: () => '(browser demo: the console)',
   list_categories: () => state.categories.map((category) => ({ ...category })),
   create_category: (args) => createCategory(String(args.title ?? '')),
   search_arts: (args) => search((args.params ?? {}) as SearchParamsDto),
