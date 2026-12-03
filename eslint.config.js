@@ -3,7 +3,6 @@
 import tsParser from '@typescript-eslint/parser';
 import tsPlugin from '@typescript-eslint/eslint-plugin';
 import reactHooks from 'eslint-plugin-react-hooks';
-import jsxA11y from 'eslint-plugin-jsx-a11y';
 import globals from 'globals';
 
 export default [
@@ -35,7 +34,6 @@ export default [
     plugins: {
       '@typescript-eslint': tsPlugin,
       'react-hooks': reactHooks,
-      'jsx-a11y': jsxA11y,
     },
     rules: {
       ...tsPlugin.configs.recommended.rules,
@@ -43,12 +41,10 @@ export default [
       // used to keep an old filter after navigation.
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'error',
-      ...jsxA11y.flatConfigs.recommended.rules,
-      // jsx-a11y 6 still calls minimatch 3's default export; the repository
-      // pins minimatch 11 for CVE-2026-140006/140007/140008. The one rule that
-      // reaches that code path is off until the plugin ships a compatible
-      // release; every other accessibility rule stays on.
-      'jsx-a11y/label-has-associated-control': 'off',
+      // Accessibility is checked by axe in `*.a11y.test.tsx`, not by a lint
+      // plugin: eslint-plugin-jsx-a11y 6.10.2 declares peer eslint <= 9 and
+      // `npm ci` refuses it against ESLint 10. Real axe runs catch more than
+      // the static rules did, and they fail on the rendered DOM.
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
