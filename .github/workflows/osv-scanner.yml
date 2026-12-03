@@ -1,0 +1,31 @@
+name: OSV Scanner
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '30 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  security-events: write
+
+jobs:
+  scan:
+    name: Scan dependency lockfiles
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+    with:
+      scan-args: |-
+        --config=./osv-scanner.toml
+        --lockfile=./package-lock.json
+        --lockfile=./src-tauri/Cargo.lock
+      fail-on-vuln: true
+      upload-sarif: true
+    permissions:
+      actions: read
+      contents: read
+      security-events: write

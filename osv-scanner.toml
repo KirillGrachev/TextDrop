@@ -1,0 +1,18 @@
+# Suppressions are deliberate, evidenced and time-boxed. Remove an entry as
+# soon as the upstream package is upgraded or the dependency disappears.
+#
+# Verified on 2026-12-03 against both lockfiles:
+#   npm audit  -> 0 advisories (cross-spawn and minimatch pinned via overrides)
+#   OSV (cargo) -> only the entry below
+# `url` was raised to 2.5.9 (RUSTSEC-2026-0592) and `cookie` to 0.18.3
+# (RUSTSEC-2026-0594 / GHSA-8wcq-xq25-7fhm) instead of being suppressed.
+
+# chrono is recorded in Cargo.lock only as an *unactivated optional* dependency
+# of serde_with 3.24. `cargo tree --workspace --target all -i chrono` prints
+# nothing: the crate is never compiled into TextDrop. The advisory is an
+# "unmaintained" notice, not a vulnerability, and there is no fixed release.
+# Re-check when serde_with or Tauri's dependency graph changes.
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+ignoreUntil = 2027-02-28
+reason = "chrono is an unactivated optional dependency of serde_with; not compiled into the app. Unmaintained notice, no fixed release."
