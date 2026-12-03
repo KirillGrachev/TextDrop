@@ -21,11 +21,12 @@
 ---
 
 > [!NOTE]
-> **Status: 0.1.0, pre-release.** The catalog, search, copying, the add form,
-> the age gate and the first-run seed are implemented and covered by 47 Rust
-> tests, 57 frontend tests and a 10-step browser flow. Installers are built by
-> CI but are not code-signed, and the macOS bundle has never been run on a
-> Mac. Read [COMPATIBILITY.md](COMPATIBILITY.md) before relying on a build.
+> **Status: 0.2.0, pre-release.** The catalog, search, favourites, copying, the
+> add/edit form, export and import, the age gate, the settings screen and the
+> first-run seed are implemented and covered by 65 Rust tests, 95 frontend
+> tests and an 18-step browser flow. Installers are built by CI but are not
+> code-signed, and the macOS bundle has never been run on a Mac. Read
+> [COMPATIBILITY.md](COMPATIBILITY.md) before relying on a build.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/catalog-dark.png">
@@ -50,21 +51,32 @@ target format:
 
 ## Features
 
-- **Catalog.** Search by title, filter by category, order by popularity or
-  recency, and page through the results with a visible "from–to of total".
+- **Catalog.** Search by title, author or text, filter by category, favourites
+  or your own work, order by popularity, recency or title, and page through the
+  results with a visible "from–to of total". Every filter lives in the URL, so
+  a view can be reloaded, linked or reached with the back button.
 - **One-click copy.** The clipboard receives a chat-safe payload: lines are
   joined with single spaces, because game chats eat line breaks. The card
-  still renders the art line by line. Every copy bumps a local counter.
-- **Your own art.** An add form with a live preview, category selection,
-  inline category creation and an adults-only flag. Local work is never
-  overwritten by seeding.
+  still renders the art line by line and the text stays selectable, so a locked
+  clipboard is not a dead end. Every copy bumps a local counter.
+- **Favourites.** A heart on the card and in the catalog rail; the mark is
+  stored per work and survives a refresh from the source.
+- **Your own art.** An add form with a live preview, category selection, inline
+  category creation, an adults-only flag, character counters, a duplicate
+  warning and a draft that survives a closed window. The same form edits and
+  deletes your own work; seeded work is never overwritten.
+- **Portable collection.** Export the catalog to a JSON document and import it
+  on another machine from Settings; merging keeps the larger local counter.
 - **First-run seeding.** On an empty catalog TextDrop fetches the public
   listing once, in the background, with a progress overlay. Repeat runs are
-  idempotent upserts and can be triggered from About.
+  idempotent upserts and can be triggered from Settings.
 - **18+ gate.** Adult content is hidden until an age is confirmed. The
   confirmation is session-only: a restart re-arms the gate.
-- **Light, dark and system schemes**, Russian and English interfaces, and an
-  animation toggle.
+- **Settings screen** with the interface preferences (light, dark and system
+  schemes, Russian and English, animations), collection transfer and the log
+  directory. The first run follows the OS language. About keeps the credits.
+- **Keyboard.** Ctrl/Cmd+K focuses the search: the hero field on Home, the
+  catalog field from any other screen.
 - **Frameless window** with a custom title bar, a splash that avoids the empty
   WebView flash, and an error boundary that keeps the rest of the app alive
   when one screen fails.
@@ -128,17 +140,17 @@ The core crate commands need no GTK, no WebKit and no frontend build. Use
 `--workspace` instead of `-p textdrop-catalog` to check the shell as well; that
 path does need the platform dependencies and a built `dist/`.
 
-Current numbers: 47 Rust tests, 57 frontend tests in 12 files, 10 end-to-end
-steps, coverage 80.4% statements / 80.0% branches over the logic layers, and a
-633 KiB bundle against a 900 KiB budget. Details and the manual checklist are
-in [TESTING.md](TESTING.md).
+Current numbers: 65 Rust tests, 95 frontend tests in 17 files, 18 end-to-end
+steps, coverage 83.9% statements / 74.3% branches over the logic layers, and a
+629 KiB script bundle against a 700 KiB budget. Details and the manual
+checklist are in [TESTING.md](TESTING.md).
 
 ## Project layout
 
 | Path                            | Responsibility                                                    |
 | ------------------------------- | ----------------------------------------------------------------- |
 | `src/api/`                      | Typed IPC adapter, DTO contract, error normalization, demo backend |
-| `src/features/`                 | Screens: home, catalog, art card, add, about                       |
+| `src/features/`                 | Screens: home, catalog, art card, add/edit, settings, about      |
 | `src/components/`               | Shared UI: cards, chips, modal, error boundary, title bar          |
 | `src/hooks/`, `src/store/`      | Query hooks, seed subscription, theme, persisted settings          |
 | `src/locales/`                  | Russian and English dictionaries                                   |

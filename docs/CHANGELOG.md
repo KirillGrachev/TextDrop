@@ -22,14 +22,33 @@ All notable changes to this project are documented here. The format follows
   (`export_catalog`, `import_catalog`), through the platform save/open dialog.
   Categories are identified by slug and seeded work by its source key, so the
   document moves between machines; merging keeps the larger local counter.
-- **Duplicate detection** before saving a paste (`find_duplicate`).
+- **Duplicate detection** before saving a paste (`find_duplicate`), surfaced in
+  the form as a banner with a link to the work already in the collection.
+- **Settings screen** (`/settings`) with the interface preferences, collection
+  export/import, the source refresh and the log directory. About keeps the
+  version and the licence and links to Settings instead of duplicating it.
+- **Catalog search, author filter and favourites/own-work filters** on the
+  catalog itself. Every filter — search, author, category, ordering, page,
+  favourites, own work, 18+ — lives in the URL, so a view survives a reload and
+  can be linked.
+- **Edit mode in the add form** (`/add?edit=<id>`): the same editor saves an
+  existing work of the user through `update_art`.
+- **Character counters, a chat-length warning and a draft.** The form shows the
+  120/20 000 limits before a submit, warns when the joined chat payload is long
+  enough for the game to cut it, and keeps an unsaved art in local storage.
+- **Favourites in the interface**: a heart on the card and in the catalog rail,
+  with the state exposed through `aria-pressed`.
+- **Ctrl/Cmd+K from any screen.** On Home it focuses the hero field; elsewhere
+  it opens the catalog and focuses its search once the lazy route is mounted.
+- **The first run follows the OS language** (`ru-*` → Russian, otherwise
+  English) instead of always starting in Russian.
 
 ### Fixed
 
 - **Installed builds keep a log.** A daily rolling file under the platform log
   directory (`textdrop.log.YYYY-MM-DD`), plus a panic hook that records the
   location before the process aborts. A packaged Windows build has no console,
-  so every diagnostic used to disappear. About shows the directory.
+  so every diagnostic used to disappear. Settings shows the directory.
 - **A broken bundle can no longer leave an invisible window.** If the
   interface does not report readiness within 8 s, Rust shows and focuses the
   window itself and logs a warning.
@@ -44,12 +63,26 @@ All notable changes to this project are documented here. The format follows
 - **`quick_check` runs on every open**, not only before a migration, so a
   corrupt file is reported as such instead of failing a random query later.
 - **One title limit**: the parser and the Add form both cap at 120 characters.
+- **The art text is selectable** and carries a text alternative, so a locked
+  clipboard is not a dead end and a screen reader announces what the block is.
+- **Card titles are text, not only an aria label**, and the category chips
+  report their state with `aria-pressed`.
+- **Screens are loaded on demand** and the long-lived libraries are split into
+  their own chunks: the first paint no longer carries the catalog, the editor
+  and the settings screen, and no chunk crosses the 500 kB warning line.
 
 ### Tests
 
-- Rust core: 56 unit tests plus the seed-pipeline integration test, including
+- Rust core: 63 unit tests plus 2 seed-pipeline integration tests, including
   the v1→v2 backfill, the counter split, stale withdrawal, Unicode search and
   a 10 000-row responsiveness budget.
+- Frontend: 95 tests in 17 files. The screens are covered as screens — catalog
+  filters and URL state, the add/edit form (counters, draft, duplicate, chat
+  length), the art card (favourite, edit, delete, malformed id), Home, Settings
+  and About.
+- Browser flow: 18 Playwright steps, including a reload with filters, the
+  shortcut, a favourite that survives navigation, edit and delete, and the
+  duplicate banner.
 
 ## [0.2.0] - 2026-12-03
 

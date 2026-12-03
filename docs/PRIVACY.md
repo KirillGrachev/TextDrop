@@ -24,7 +24,7 @@ not the catalog.
 
 ## What leaves the machine
 
-Exactly one thing: the first-run seed and any manual refresh from About.
+Exactly one thing: the first-run seed and any manual refresh from Settings.
 
 | Request | Destination | Sent | Received |
 | --- | --- | --- | --- |
