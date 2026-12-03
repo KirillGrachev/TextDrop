@@ -349,18 +349,17 @@ export function AddView() {
       </div>
 
       <div className="flex items-center gap-4">
-        <label className="flex items-center gap-2 text-sm font-semibold text-muted cursor-pointer select-none">
+        {/* A button, not a span with a role: it is focusable, it answers Enter
+            and Space on its own, and its text is its accessible name. */}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={nsfw}
+          onClick={() => setNsfw((value) => !value)}
+          className="flex items-center gap-2 text-sm font-semibold text-muted select-none"
+        >
           <span
-            role="switch"
-            aria-checked={nsfw}
-            tabIndex={0}
-            onClick={() => setNsfw((value) => !value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                setNsfw((value) => !value);
-              }
-            }}
+            aria-hidden
             className={cn(
               'w-10 h-6 rounded-full p-0.5 transition-colors',
               nsfw ? 'bg-primary' : 'bg-border',
@@ -374,7 +373,7 @@ export function AddView() {
             />
           </span>
           {t('add.nsfw')}
-        </label>
+        </button>
 
         <button
           type="button"
