@@ -13,7 +13,7 @@ One version for the whole product, declared in four places:
 
 `npm run check:version` fails when they diverge, and the release workflow runs
 it before anything is built. Update [CHANGELOG.md](CHANGELOG.md) in the same
-commit.
+commit: one file holds every version, there is no `docs/release-notes/` tree.
 
 ## Tauri npm and Rust pairs
 
@@ -43,10 +43,12 @@ lockfile is refreshed, and commit it.
 1. Land all changes on `main` with green CI.
 2. Bump the version in the four files, refresh `Cargo.lock`, update
    `CHANGELOG.md`.
-3. Write `docs/release-notes/vX.Y.Z.md` from
-   [RELEASE_NOTES_TEMPLATE.md](RELEASE_NOTES_TEMPLATE.md). Every change bullet
-   ends with the commit link that produced it. Check the links afterwards: a
-   draft release has no public tag page, so `releases/tag/vPREVIOUS` and
+3. Compose the release body from that `CHANGELOG.md` entry using
+   [RELEASE_NOTES_TEMPLATE.md](RELEASE_NOTES_TEMPLATE.md): add the Install
+   paragraph and a commit link on every change bullet. The body lives on the
+   GitHub release, not in a file per version — `CHANGELOG.md` is the only
+   version history in the repository, as in PhoneBook and LAPS. Check the links:
+   a draft release has no public tag page, so `releases/tag/vPREVIOUS` and
    `compare/vPREVIOUS...vX.Y.Z` return 404 for everyone outside the repository.
    When the previous version was never published, link the commit it was built
    from instead.
@@ -62,7 +64,7 @@ lockfile is refreshed, and commit it.
 6. The `Release` workflow verifies the tag against `package.json`, then builds
    the installers on Windows and Linux and attaches them to a **draft**
    release.
-7. Open the draft, paste the notes file verbatim, check the assets against the
+7. Open the draft, paste the composed body, check the assets against the
    checksum files, and publish. The body carries no title heading: the release
    name is the tag, and GitHub already shows it.
 

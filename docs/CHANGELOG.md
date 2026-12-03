@@ -30,6 +30,9 @@ All notable changes to this project are documented here. The format follows
   cargo-audit and a cargo-deny policy.
 - **Documentation.** Full `docs/` set in the house format, a restored
   `SECURITY.md`, issue forms and a pull request template.
+- **Release checksums.** The release workflow hashes the installers it just
+  built and uploads `SHA256SUMS-Windows.txt` / `SHA256SUMS-Linux.txt` beside
+  them; the release is named after the tag.
 
 ### Changed
 
@@ -50,6 +53,9 @@ All notable changes to this project are documented here. The format follows
 - **Repository baseline**: `.editorconfig`, `.gitattributes`, `.prettierignore`
   and `.npmrc` with `engine-strict` (Node.js 22.12+).
 - Every GitHub Action is pinned to a verified commit SHA.
+- **Upgrade path.** Schema version 1 is unchanged from 0.1.0: the catalog and
+  your own arts are kept, no migration runs and no snapshot is written. Settings
+  stay in the WebView's local storage and the 18+ unlock re-arms on start.
 
 ### Fixed
 

@@ -1,8 +1,13 @@
 # Release notes template
 
-Replace every `X.Y.Z`, file name, commit hash and comparison range. Store the
-result as `docs/release-notes/vX.Y.Z.md` and paste it verbatim into the GitHub
-release body.
+The version history lives in [CHANGELOG.md](CHANGELOG.md) — one file for every
+version, as in PhoneBook and LAPS. There is no `docs/release-notes/` tree and no
+file per release.
+
+This template is for the **GitHub release body only**. Compose it from the
+`## [X.Y.Z]` entry of the changelog: keep the bullets, add the Install paragraph
+and a commit link on each change bullet, paste the result into the draft release
+and publish. Replace every `X.Y.Z`, file name, commit hash and comparison range.
 
 The shape is the one PhoneBook and LAPS use, and it is not negotiable:
 
@@ -11,7 +16,8 @@ The shape is the one PhoneBook and LAPS use, and it is not negotiable:
   for, and what happens to the user's data on upgrade.
 - `## What changed` — `### Features`, `### Fixes` (or `### Fixes and
   hardening`), `### Internal`. Topical `###` headings are fine too when a
-  release is mostly one subject.
+  release is mostly one subject. The changelog's `Added` / `Changed` / `Fixed` /
+  `Security` subsections map onto them.
 - `**Full Changelog**` — the compare link, then a blank line.
 - `**Note:**` — the signing caveat, plus anything else the downloader must
   know.
