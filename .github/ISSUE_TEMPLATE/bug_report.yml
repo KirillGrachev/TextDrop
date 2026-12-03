@@ -1,0 +1,112 @@
+name: Bug report
+description: Report a crash, visual defect or incorrect behavior
+title: "[Bug]: "
+labels: []
+assignees: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem. Please search existing
+        issues first. For security vulnerabilities, use SECURITY.md instead of
+        this form.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the problem.
+      placeholder: The catalog keeps the old category after I click a chip on an art card.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact steps, with the screen and the state before the problem.
+      placeholder: |
+        1. Open Catalog
+        2. Open any art
+        3. Click the "Korea" chip on the card
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Home / search
+        - Catalog / filters / pagination
+        - Art card / copy to clipboard
+        - Add art / categories
+        - First-run seeding
+        - 18+ age gate
+        - About / language / theme
+        - Window / title bar
+        - Installer / startup
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Release tag, installer name or `git rev-parse --short HEAD`.
+      placeholder: 0.1.0 / 8ec258a
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment
+      options:
+        - Desktop (Windows)
+        - Desktop (Linux)
+        - Browser demo (npm run dev)
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS version
+      placeholder: Windows 11 23H2, build 22631.4460 / Ubuntu 24.04
+    validations:
+      required: true
+  - type: dropdown
+    id: theme
+    attributes:
+      label: Colour scheme
+      options:
+        - Light
+        - Dark
+        - System
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Paste relevant console output or attach a screenshot. Remove personal paths and any private art you do not want published.
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: I removed personal paths and private content from the report.
+          required: true
+        - label: This is not a security vulnerability (those go through SECURITY.md).
+          required: true
