@@ -19,8 +19,9 @@ All notable changes to this project are documented here. The format follows
   controls, instead of silently truncating the listing at 48 rows.
 - **Error boundary.** A failing screen shows a retry instead of unmounting the
   window to a blank frame.
-- **Consistency checkers.** `check:version`, `check:locales`, `check:contracts`
-  and `check:bundle`, all wired into CI.
+- **Consistency checkers.** `check:version` (the product version in four files
+  and the Tauri npm/Rust pairs), `check:locales`, `check:contracts` and
+  `check:bundle`, all wired into CI.
 - **Tests.** 47 Rust tests in the core crate (including a seed-pipeline
   integration test), 57 frontend tests in 12 files with coverage thresholds,
   and a 10-step Playwright flow against the browser demo.
@@ -84,6 +85,12 @@ All notable changes to this project are documented here. The format follows
   call to the workflow-run API died with "Resource not accessible by
   integration". The permission is now granted and the reason is recorded next
   to it so it is not dropped again.
+
+- **Release build.** `tauri build` aborted with "Found version mismatched Tauri
+  packages: tauri (v2.13.0) : @tauri-apps/api (v2.12.4)": the crate moved to
+  2.13 during hardening while the npm range still resolved to 2.12.4. Both npm
+  packages are now on 2.13, and `check:version` compares `package-lock.json`
+  with `Cargo.lock`, so the drift fails a pull request instead of a pushed tag.
 
 ### Security
 
