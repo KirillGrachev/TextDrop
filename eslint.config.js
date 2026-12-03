@@ -1,12 +1,19 @@
-// Плоский конфиг ESLint в стиле PhoneBook: typescript-плагин без обвязок,
-// ослабления для тестов и node-глобалы для конфигов сборки.
+// Flat ESLint config: the typescript plugin without extra wrappers, relaxed
+// rules for tests, and node globals for build/CI scripts.
 import tsParser from '@typescript-eslint/parser';
 import tsPlugin from '@typescript-eslint/eslint-plugin';
 import globals from 'globals';
 
 export default [
   {
-    ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'src-tauri/**', 'scripts/**'],
+    ignores: [
+      'dist/**',
+      'node_modules/**',
+      'coverage/**',
+      'playwright-report/**',
+      'test-results/**',
+      'src-tauri/**',
+    ],
   },
   {
     files: ['**/*.{ts,tsx}'],
@@ -20,6 +27,7 @@ export default [
       globals: {
         ...globals.browser,
         ...globals.es2022,
+        __APP_VERSION__: 'readonly',
       },
     },
     plugins: {
@@ -32,7 +40,10 @@ export default [
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
       ],
       '@typescript-eslint/no-explicit-any': 'error',
-      '@typescript-eslint/consistent-type-imports': ['warn', { prefer: 'type-imports', fixStyle: 'inline-type-imports' }],
+      '@typescript-eslint/consistent-type-imports': [
+        'error',
+        { prefer: 'type-imports', fixStyle: 'inline-type-imports' },
+      ],
       'no-console': ['warn', { allow: ['warn', 'error'] }],
       'no-debugger': 'error',
       eqeqeq: ['error', 'smart'],
@@ -42,20 +53,23 @@ export default [
     },
   },
   {
-    // Тесты и сетапы: ослабляем ограничения (jsdom-заглушки, any в моках).
-    files: ['**/*.test.{ts,tsx}', 'src/test/setup.ts'],
+    // Tests and setups: jsdom stubs and mock payloads need the escape hatches.
+    files: ['**/*.test.{ts,tsx}', 'src/test/**'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
       'no-console': 'off',
     },
   },
   {
-    // Node-контекст конфигов сборки.
-    files: ['*.config.{ts,mts}'],
+    // Node context: build configuration, consistency scripts, Playwright config.
+    files: ['*.config.{ts,mts}', 'scripts/**/*.mjs', 'e2e/**/*.ts', 'playwright.config.ts'],
     languageOptions: {
       globals: {
         ...globals.node,
       },
+    },
+    rules: {
+      'no-console': 'off',
     },
   },
 ];
