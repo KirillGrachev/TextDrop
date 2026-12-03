@@ -32,7 +32,7 @@
     "check:bundle": "node scripts/check-bundle-size.mjs"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.11.0",
+    "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-clipboard-manager": "^2.2.0",
     "@tanstack/react-query": "^5.100.9",
     "clsx": "^2.1.1",
@@ -50,7 +50,7 @@
   "devDependencies": {
     "@playwright/test": "^1.56.0",
     "@tailwindcss/vite": "^4.1.14",
-    "@tauri-apps/cli": "^2.9.0",
+    "@tauri-apps/cli": "^2.13.0",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
