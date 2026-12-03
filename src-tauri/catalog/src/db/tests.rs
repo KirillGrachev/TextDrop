@@ -973,3 +973,274 @@ fn ten_thousand_rows_stay_within_a_responsive_budget() {
         "ten searches over 10k rows took {elapsed:?}"
     );
 }
+
+#[test]
+fn a_user_work_can_be_edited_and_deleted() {
+    let catalog = Catalog::open_in_memory().unwrap();
+    let id = catalog
+        .with_conn(|conn| {
+            write::add_art(
+                conn,
+                &AddArtInput {
+                    title: "Кот".to_string(),
+                    content: "(=^..^=)".to_string(),
+                    category_ids: vec![],
+                    nsfw: false,
+                },
+            )
+        })
+        .unwrap();
+
+    catalog
+        .with_conn(|conn| {
+            write::update_art(
+                conn,
+                id,
+                &super::model::UpdateArtInput {
+                    title: "Пёс".to_string(),
+                    content: "U・ᴥ・U".to_string(),
+                    category_ids: vec![],
+                    nsfw: true,
+                },
+            )
+        })
+        .unwrap();
+
+    let art = catalog
+        .with_conn(|conn| read::get(conn, id))
+        .unwrap()
+        .unwrap();
+    assert_eq!(art.title, "Пёс");
+    assert!(art.nsfw);
+    // The folded key follows the edit.
+    assert_eq!(
+        search_titles(
+            &catalog,
+            SearchParamsDto {
+                query: Some("пёс".into()),
+                include_nsfw: Some(true),
+                ..Default::default()
+            }
+        ),
+        vec!["Пёс"]
+    );
+
+    catalog
+        .with_conn(|conn| write::delete_art(conn, id))
+        .unwrap();
+    assert!(catalog
+        .with_conn(|conn| read::get(conn, id))
+        .unwrap()
+        .is_none());
+}
+
+#[test]
+fn seeded_work_refuses_edit_and_delete() {
+    let catalog = Catalog::open_in_memory().unwrap();
+    catalog
+        .with_conn(|conn| write::upsert_seed(conn, &[russian_seed(1, "Seeded", "a")]))
+        .unwrap();
+    let id = catalog
+        .with_conn(|conn| Ok(read::search(conn, &SearchParamsDto::default())?.items[0].id))
+        .unwrap();
+
+    let edited = catalog.with_conn(|conn| {
+        write::update_art(
+            conn,
+            id,
+            &super::model::UpdateArtInput {
+                title: "Hacked".to_string(),
+                content: "x".to_string(),
+                category_ids: vec![],
+                nsfw: false,
+            },
+        )
+    });
+    assert!(matches!(edited, Err(AppError::Validation(_))));
+    let deleted = catalog.with_conn(|conn| write::delete_art(conn, id));
+    assert!(matches!(deleted, Err(AppError::Validation(_))));
+    assert!(catalog
+        .with_conn(|conn| read::get(conn, id))
+        .unwrap()
+        .is_some());
+}
+
+#[test]
+fn editing_a_missing_work_is_not_found() {
+    let catalog = Catalog::open_in_memory().unwrap();
+    let result = catalog.with_conn(|conn| {
+        write::update_art(
+            conn,
+            404,
+            &super::model::UpdateArtInput {
+                title: "x".to_string(),
+                content: "y".to_string(),
+                category_ids: vec![],
+                nsfw: false,
+            },
+        )
+    });
+    assert!(matches!(result, Err(AppError::NotFound(_))));
+    assert!(matches!(
+        catalog.with_conn(|conn| write::delete_art(conn, 404)),
+        Err(AppError::NotFound(_))
+    ));
+}
+
+#[test]
+fn duplicate_probe_finds_the_same_text_under_another_title() {
+    let catalog = Catalog::open_in_memory().unwrap();
+    let id = catalog
+        .with_conn(|conn| {
+            write::add_art(
+                conn,
+                &AddArtInput {
+                    title: "First".to_string(),
+                    content: "(=^..^=)  \n\n".to_string(),
+                    category_ids: vec![],
+                    nsfw: false,
+                },
+            )
+        })
+        .unwrap();
+    let found = catalog
+        .with_conn(|conn| write::find_duplicate(conn, "(=^..^=)"))
+        .unwrap();
+    assert_eq!(found, Some(id));
+    assert_eq!(
+        catalog
+            .with_conn(|conn| write::find_duplicate(conn, "different"))
+            .unwrap(),
+        None
+    );
+}
+
+#[test]
+fn export_and_import_round_trip_the_collection() {
+    let source = Catalog::open_in_memory().unwrap();
+    source
+        .with_conn(|conn| write::upsert_seed(conn, &[russian_seed(1, "Кот", "Автор")]))
+        .unwrap();
+    let custom = source
+        .with_conn(|conn| write::create_category(conn, "My own"))
+        .unwrap();
+    let own = source
+        .with_conn(|conn| {
+            write::add_art(
+                conn,
+                &AddArtInput {
+                    title: "Mine".to_string(),
+                    content: "^_^".to_string(),
+                    category_ids: vec![custom.id],
+                    nsfw: false,
+                },
+            )
+        })
+        .unwrap();
+    source
+        .with_conn(|conn| {
+            write::set_favorite(conn, own, true)?;
+            write::increment_copies(conn, own)
+        })
+        .unwrap();
+
+    let export = source.with_conn(write::export_catalog).unwrap();
+    let json = serde_json::to_string(&export).unwrap();
+    let parsed: super::model::CatalogExport = serde_json::from_str(&json).unwrap();
+    assert_eq!(parsed, export);
+
+    let target = Catalog::open_in_memory().unwrap();
+    let summary = target
+        .with_conn(|conn| write::import_catalog(conn, &parsed))
+        .unwrap();
+    assert_eq!(summary.arts_added, 2);
+    assert_eq!(summary.categories_added, export.categories.len() as i64);
+
+    let titles = search_titles(
+        &target,
+        SearchParamsDto {
+            sort: Some(SortOrder::Title),
+            ..Default::default()
+        },
+    );
+    // Byte order of the folded keys: Latin before Cyrillic, on both sides.
+    assert_eq!(titles, vec!["Mine", "Кот"]);
+
+    let imported_own = target
+        .with_conn(|conn| {
+            Ok(read::search(
+                conn,
+                &SearchParamsDto {
+                    origin: Some(super::model::ArtOrigin::Local),
+                    ..Default::default()
+                },
+            )?
+            .items)
+        })
+        .unwrap();
+    assert!(imported_own[0].favorite);
+    assert_eq!(imported_own[0].copies, 1);
+    assert_eq!(imported_own[0].categories.len(), 1);
+
+    // A second import is a no-op, not a duplicate.
+    let again = target
+        .with_conn(|conn| write::import_catalog(conn, &parsed))
+        .unwrap();
+    assert_eq!(again.arts_added, 0);
+    assert_eq!(again.arts_updated, 2);
+}
+
+#[test]
+fn import_refuses_a_foreign_document_and_a_newer_schema() {
+    let catalog = Catalog::open_in_memory().unwrap();
+    let mut export = catalog.with_conn(write::export_catalog).unwrap();
+    export.format = "something-else".to_string();
+    assert!(matches!(
+        catalog.with_conn(|conn| write::import_catalog(conn, &export)),
+        Err(AppError::Validation(_))
+    ));
+
+    let mut newer = catalog.with_conn(write::export_catalog).unwrap();
+    newer.schema = super::schema::CURRENT_VERSION + 1;
+    assert!(matches!(
+        catalog.with_conn(|conn| write::import_catalog(conn, &newer)),
+        Err(AppError::Validation(_))
+    ));
+}
+
+#[test]
+fn import_keeps_the_larger_local_counter() {
+    let catalog = Catalog::open_in_memory().unwrap();
+    let id = catalog
+        .with_conn(|conn| {
+            write::add_art(
+                conn,
+                &AddArtInput {
+                    title: "Mine".to_string(),
+                    content: "^_^".to_string(),
+                    category_ids: vec![],
+                    nsfw: false,
+                },
+            )
+        })
+        .unwrap();
+    catalog
+        .with_conn(|conn| {
+            for _ in 0..5 {
+                write::increment_copies(conn, id)?;
+            }
+            Ok(())
+        })
+        .unwrap();
+
+    let mut export = catalog.with_conn(write::export_catalog).unwrap();
+    export.arts[0].copies = 2;
+    catalog
+        .with_conn(|conn| write::import_catalog(conn, &export))
+        .unwrap();
+    let art = catalog
+        .with_conn(|conn| read::get(conn, id))
+        .unwrap()
+        .unwrap();
+    assert_eq!(art.copies, 5, "merging must not lose copies");
+}
