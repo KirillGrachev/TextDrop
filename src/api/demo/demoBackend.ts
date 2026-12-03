@@ -14,11 +14,14 @@
 import type {
   AddArtInput,
   ArtDto,
+  CatalogExport,
   CategoryDto,
+  ImportSummaryDto,
   SearchPageDto,
   SearchParamsDto,
   SeedStatusDto,
   SeedSummaryDto,
+  UpdateArtInput,
 } from '@/api/contracts';
 import { ApiError } from '@/api/errors';
 import { DEMO_ARTS, DEMO_CATEGORIES } from '@/api/demo/fixtures';
@@ -259,6 +262,154 @@ function seedStatus(): SeedStatusDto {
   return status;
 }
 
+/** Mirrors `db::write::update_art`: only the user's own work is editable. */
+function updateArt(id: number, input: UpdateArtInput): void {
+  const art = requireArt(id);
+  if (art.origin !== 'local') {
+    throw new ApiError({
+      code: 'VALIDATION',
+      message: `art ${id} came from the source and cannot be edited`,
+    });
+  }
+  const title = input.title.trim();
+  const content = trimArtContent(input.content);
+  validateArtText(title, content);
+  const requested = [...new Set(input.categoryIds)];
+  const unknown = requested.filter((cid) => !state.categories.some((c) => c.id === cid)).sort();
+  if (unknown.length > 0) {
+    throw new ApiError({
+      code: 'VALIDATION',
+      message: `unknown categories: ${unknown.join(', ')}`,
+    });
+  }
+  art.title = title;
+  art.content = content;
+  art.nsfw = input.nsfw;
+  art.categories = requested
+    .map((cid) => state.categories.find((category) => category.id === cid))
+    .filter((category): category is CategoryDto => category != null);
+}
+
+/** Mirrors `db::write::delete_art`. */
+function deleteArt(id: number): void {
+  const art = requireArt(id);
+  if (art.origin !== 'local') {
+    throw new ApiError({
+      code: 'VALIDATION',
+      message: `art ${id} came from the source and cannot be deleted`,
+    });
+  }
+  state.arts = state.arts.filter((item) => item.id !== id);
+}
+
+/** Shared validation of a title and a body, as in `db::write`. */
+function validateArtText(title: string, content: string): void {
+  if (!title) {
+    throw new ApiError({ code: 'VALIDATION', message: 'title must not be empty' });
+  }
+  if ([...title].length > MAX_TITLE_CHARS) {
+    throw new ApiError({
+      code: 'VALIDATION',
+      message: `title is longer than ${MAX_TITLE_CHARS} characters`,
+    });
+  }
+  if (!content) {
+    throw new ApiError({ code: 'VALIDATION', message: 'art text must not be empty' });
+  }
+  if ([...content].length > MAX_CONTENT_CHARS) {
+    throw new ApiError({
+      code: 'VALIDATION',
+      message: `art text is longer than ${MAX_CONTENT_CHARS} characters`,
+    });
+  }
+}
+
+/**
+ * The demo has no filesystem: the exported document is kept in memory and
+ * `import_catalog` merges that document back. The shapes and the merge rules
+ * are the Rust ones.
+ */
+let lastExport: CatalogExport | null = null;
+
+function exportCatalog(): number {
+  lastExport = {
+    format: 'textdrop-catalog-1',
+    schema: 2,
+    exportedAt: Math.floor(Date.now() / 1000),
+    categories: state.categories.map(({ slug, title, kind, sort }) => ({
+      slug,
+      title,
+      kind,
+      sort,
+    })),
+    arts: state.arts.map((art) => ({
+      source: art.origin === 'seed' ? `demo:${art.id}` : null,
+      title: art.title,
+      content: art.content,
+      author: art.author ?? null,
+      copies: art.copies,
+      sourceCopies: art.sourceCopies,
+      favorite: art.favorite,
+      origin: art.origin,
+      nsfw: art.nsfw,
+      createdAt: art.createdAt ?? null,
+      addedAt: art.addedAt,
+      categorySlugs: art.categories.map((category) => category.slug),
+    })),
+  };
+  return lastExport.arts.length;
+}
+
+function importCatalog(): ImportSummaryDto {
+  if (!lastExport) {
+    throw new ApiError({
+      code: 'VALIDATION',
+      message: 'not a TextDrop export: nothing was exported in this session',
+    });
+  }
+  let artsAdded = 0;
+  let artsUpdated = 0;
+  let categoriesAdded = 0;
+  for (const category of lastExport.categories) {
+    if (!state.categories.some((item) => item.slug === category.slug)) {
+      state.categories.push({ ...category, id: state.nextCategoryId++ });
+      categoriesAdded += 1;
+    }
+  }
+  for (const art of lastExport.arts) {
+    const existing = state.arts.find((item) =>
+      art.source != null
+        ? item.origin === 'seed' && item.title === art.title && item.content === art.content
+        : item.origin === 'local' && item.title === art.title && item.content === art.content,
+    );
+    if (existing) {
+      existing.copies = Math.max(existing.copies, art.copies);
+      existing.sourceCopies = Math.max(existing.sourceCopies, art.sourceCopies);
+      existing.favorite = existing.favorite || art.favorite;
+      artsUpdated += 1;
+      continue;
+    }
+    state.arts.push({
+      id: state.nextArtId++,
+      title: art.title,
+      content: art.content,
+      author: art.author ?? null,
+      copies: art.copies,
+      sourceCopies: art.sourceCopies,
+      favorite: art.favorite,
+      origin: art.origin,
+      nsfw: art.nsfw,
+      createdAt: art.createdAt ?? null,
+      addedAt: art.addedAt,
+      categories: art.categorySlugs
+        .map((slug) => state.categories.find((category) => category.slug === slug))
+        .filter((category): category is CategoryDto => category != null),
+    });
+    artsAdded += 1;
+  }
+  return { artsAdded, artsUpdated, categoriesAdded };
+}
+
 /** Command dispatch table. Keys are the Rust command names. */
 const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   ping: () => 'pong',
@@ -273,6 +424,25 @@ const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
     return null;
   },
   add_art: (args) => addArt(args.input as AddArtInput),
+  update_art: (args) => {
+    updateArt(Number(args.id), args.input as UpdateArtInput);
+    return null;
+  },
+  delete_art: (args) => {
+    deleteArt(Number(args.id));
+    return null;
+  },
+  set_favorite: (args) => {
+    requireArt(Number(args.id)).favorite = Boolean(args.favorite);
+    return null;
+  },
+  find_duplicate: (args) => {
+    const content = trimArtContent(String(args.content ?? ''));
+    if (!content) return null;
+    return state.arts.find((art) => art.content === content)?.id ?? null;
+  },
+  export_catalog: () => exportCatalog(),
+  import_catalog: () => importCatalog(),
   seed_status: () => seedStatus(),
   seed_run: (): SeedSummaryDto => ({
     inserted: 0,

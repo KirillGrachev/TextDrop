@@ -6,6 +6,7 @@
 
 pub mod arts;
 pub mod categories;
+pub mod data;
 pub mod seed;
 pub mod system;
 

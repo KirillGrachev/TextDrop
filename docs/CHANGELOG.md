@@ -16,6 +16,13 @@ All notable changes to this project are documented here. The format follows
   the folded title (`sort: 'title'`).
 - **Favourites** are stored per work (`favorite`) and survive every refresh.
 - Schema v2 with indexes for popularity, title, author, origin and favourites.
+- **Edit and delete your own work** (`update_art`, `delete_art`). Seeded work
+  is refused with a clear message: the next refresh would overwrite the edit.
+- **Export and import the whole collection** as a portable JSON document
+  (`export_catalog`, `import_catalog`), through the platform save/open dialog.
+  Categories are identified by slug and seeded work by its source key, so the
+  document moves between machines; merging keeps the larger local counter.
+- **Duplicate detection** before saving a paste (`find_duplicate`).
 
 ### Fixed
 

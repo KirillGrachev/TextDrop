@@ -198,6 +198,69 @@ pub struct SearchPageDto {
     pub total: i64,
 }
 
+/// Request to edit a user work. Seeded rows are refused: the next refresh
+/// would overwrite the edit anyway.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateArtInput {
+    pub title: String,
+    pub content: String,
+    pub category_ids: Vec<i64>,
+    pub nsfw: bool,
+}
+
+/// A portable snapshot of the whole collection, written by `export_catalog`.
+///
+/// `format` is a fixed marker so an unrelated JSON file is refused before any
+/// row is touched; `schema` is the storage version the export was made from.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogExport {
+    pub format: String,
+    pub schema: i64,
+    pub exported_at: i64,
+    pub categories: Vec<ExportCategory>,
+    pub arts: Vec<ExportArt>,
+}
+
+/// A category in an export: identity is the slug, not the local id.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportCategory {
+    pub slug: String,
+    pub title: String,
+    pub kind: CategoryKind,
+    pub sort: i64,
+}
+
+/// A work in an export. `source` keeps seeded rows identifiable across
+/// machines; local rows carry `None` and are matched by title and content.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportArt {
+    pub source: Option<String>,
+    pub title: String,
+    pub content: String,
+    pub author: Option<String>,
+    pub copies: i64,
+    pub source_copies: i64,
+    pub favorite: bool,
+    pub origin: ArtOrigin,
+    pub nsfw: bool,
+    pub created_at: Option<i64>,
+    pub added_at: i64,
+    pub category_slugs: Vec<String>,
+}
+
+/// Outcome of an import: what landed and what was already there.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportSummaryDto {
+    pub arts_added: i64,
+    pub arts_updated: i64,
+    pub categories_added: i64,
+}
+
 /// Request to add a user work.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

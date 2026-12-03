@@ -1,7 +1,9 @@
 //! Catalog commands: page, card, similar work, copy counter, adding work.
 
 use tauri::State;
-use textdrop_catalog::db::model::{AddArtInput, ArtDto, SearchPageDto, SearchParamsDto};
+use textdrop_catalog::db::model::{
+    AddArtInput, ArtDto, SearchPageDto, SearchParamsDto, UpdateArtInput,
+};
 use textdrop_catalog::db::{read, write};
 use textdrop_catalog::error::AppError;
 
@@ -57,4 +59,44 @@ pub async fn report_copy(state: State<'_, AppState>, id: i64) -> Result<(), AppE
 pub async fn add_art(state: State<'_, AppState>, input: AddArtInput) -> Result<i64, AppError> {
     let catalog = state.catalog.clone();
     run_blocking(move || catalog.with_conn(|conn| write::add_art(conn, &input))).await
+}
+
+/// Edit a work the user added. Seeded work is refused by the storage layer.
+#[tauri::command]
+pub async fn update_art(
+    state: State<'_, AppState>,
+    id: i64,
+    input: UpdateArtInput,
+) -> Result<(), AppError> {
+    let catalog = state.catalog.clone();
+    run_blocking(move || catalog.with_conn(|conn| write::update_art(conn, id, &input))).await
+}
+
+/// Delete a work the user added, with its category links.
+#[tauri::command]
+pub async fn delete_art(state: State<'_, AppState>, id: i64) -> Result<(), AppError> {
+    let catalog = state.catalog.clone();
+    run_blocking(move || catalog.with_conn(|conn| write::delete_art(conn, id))).await
+}
+
+/// Mark or unmark a favourite. Local state: a refresh never clears it.
+#[tauri::command]
+pub async fn set_favorite(
+    state: State<'_, AppState>,
+    id: i64,
+    favorite: bool,
+) -> Result<(), AppError> {
+    let catalog = state.catalog.clone();
+    run_blocking(move || catalog.with_conn(|conn| write::set_favorite(conn, id, favorite))).await
+}
+
+/// Id of an existing work with the same text, if any: the Add screen warns
+/// before storing a second copy of a paste.
+#[tauri::command]
+pub async fn find_duplicate(
+    state: State<'_, AppState>,
+    content: String,
+) -> Result<Option<i64>, AppError> {
+    let catalog = state.catalog.clone();
+    run_blocking(move || catalog.with_conn(|conn| write::find_duplicate(conn, &content))).await
 }

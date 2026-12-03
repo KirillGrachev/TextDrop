@@ -9,7 +9,10 @@ use std::collections::{HashMap, HashSet};
 
 use rusqlite::{Connection, OptionalExtension};
 
-use super::model::{AddArtInput, CategoryDto, CategoryKind};
+use super::model::{
+    AddArtInput, CatalogExport, CategoryDto, CategoryKind, ExportArt, ExportCategory,
+    ImportSummaryDto, UpdateArtInput,
+};
 use super::read;
 use super::schema::now_seconds;
 use crate::error::AppError;
@@ -28,22 +31,7 @@ pub fn add_art(conn: &Connection, input: &AddArtInput) -> Result<i64, AppError> 
     let title = input.title.trim();
     let content = trim_art_content(&input.content);
 
-    if title.is_empty() {
-        return Err(AppError::Validation("title must not be empty".into()));
-    }
-    if title.chars().count() > MAX_TITLE_CHARS {
-        return Err(AppError::Validation(format!(
-            "title is longer than {MAX_TITLE_CHARS} characters"
-        )));
-    }
-    if content.is_empty() {
-        return Err(AppError::Validation("art text must not be empty".into()));
-    }
-    if content.chars().count() > MAX_CONTENT_CHARS {
-        return Err(AppError::Validation(format!(
-            "art text is longer than {MAX_CONTENT_CHARS} characters"
-        )));
-    }
+    validate_art_text(title, &content)?;
 
     // Duplicates are harmless for the link table but must not be reported as
     // "unknown" twice, and the caller may legitimately send them.
@@ -94,6 +82,27 @@ pub fn add_art(conn: &Connection, input: &AddArtInput) -> Result<i64, AppError> 
     tx.commit()
         .map_err(|e| AppError::Db(format!("commit add_art: {e}")))?;
     Ok(id)
+}
+
+/// Shared validation of a title and a body, for both adding and editing.
+fn validate_art_text(title: &str, content: &str) -> Result<(), AppError> {
+    if title.is_empty() {
+        return Err(AppError::Validation("title must not be empty".into()));
+    }
+    if title.chars().count() > MAX_TITLE_CHARS {
+        return Err(AppError::Validation(format!(
+            "title is longer than {MAX_TITLE_CHARS} characters"
+        )));
+    }
+    if content.is_empty() {
+        return Err(AppError::Validation("art text must not be empty".into()));
+    }
+    if content.chars().count() > MAX_CONTENT_CHARS {
+        return Err(AppError::Validation(format!(
+            "art text is longer than {MAX_CONTENT_CHARS} characters"
+        )));
+    }
+    Ok(())
 }
 
 /// Which of the requested category ids actually exist.
@@ -389,4 +398,367 @@ pub fn slugify(title: &str) -> String {
         }
     }
     slug
+}
+
+/// Edit a user work. Seeded rows are refused with `VALIDATION`: they are
+/// refreshed from the source, so an edit would be silently lost.
+pub fn update_art(conn: &Connection, id: i64, input: &UpdateArtInput) -> Result<(), AppError> {
+    let origin: String = conn
+        .query_row("SELECT origin FROM arts WHERE id = ?1", [id], |row| {
+            row.get(0)
+        })
+        .optional()
+        .map_err(|e| AppError::Db(format!("probe art {id}: {e}")))?
+        .ok_or_else(|| AppError::NotFound(format!("art {id} not found")))?;
+    if origin != "local" {
+        return Err(AppError::Validation(format!(
+            "art {id} came from the source and cannot be edited"
+        )));
+    }
+
+    let title = input.title.trim();
+    let content = trim_art_content(&input.content);
+    validate_art_text(title, &content)?;
+
+    let requested: HashSet<i64> = input.category_ids.iter().copied().collect();
+    let known = existing_category_ids(conn, &requested)?;
+    let mut unknown: Vec<i64> = requested.difference(&known).copied().collect();
+    if !unknown.is_empty() {
+        unknown.sort_unstable();
+        return Err(AppError::Validation(format!(
+            "unknown categories: {unknown:?}"
+        )));
+    }
+
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| AppError::Db(format!("update_art transaction: {e}")))?;
+    tx.execute(
+        "UPDATE arts
+            SET title = ?1, content = ?2, nsfw = ?3, search_text = ?4, title_key = ?5
+          WHERE id = ?6",
+        rusqlite::params![
+            title,
+            content,
+            i64::from(input.nsfw),
+            super::model::text_key(&format!("{title}\n\n{content}")),
+            super::model::text_key(title),
+            id,
+        ],
+    )
+    .map_err(|e| AppError::Db(format!("update art {id}: {e}")))?;
+
+    tx.execute("DELETE FROM art_categories WHERE art_id = ?1", [id])
+        .map_err(|e| AppError::Db(format!("clear links of {id}: {e}")))?;
+    {
+        let mut link = tx
+            .prepare("INSERT OR IGNORE INTO art_categories (art_id, category_id) VALUES (?1, ?2)")
+            .map_err(|e| AppError::Db(format!("prepare art link: {e}")))?;
+        let mut ordered: Vec<i64> = requested.into_iter().collect();
+        ordered.sort_unstable();
+        for category_id in ordered {
+            link.execute(rusqlite::params![id, category_id])
+                .map_err(|e| AppError::Db(format!("link category {category_id}: {e}")))?;
+        }
+    }
+    tx.commit()
+        .map_err(|e| AppError::Db(format!("commit update_art: {e}")))?;
+    Ok(())
+}
+
+/// Delete a user work. Seeded rows are refused for the same reason as edits;
+/// they disappear on their own when the source stops publishing them.
+pub fn delete_art(conn: &Connection, id: i64) -> Result<(), AppError> {
+    let origin: String = conn
+        .query_row("SELECT origin FROM arts WHERE id = ?1", [id], |row| {
+            row.get(0)
+        })
+        .optional()
+        .map_err(|e| AppError::Db(format!("probe art {id}: {e}")))?
+        .ok_or_else(|| AppError::NotFound(format!("art {id} not found")))?;
+    if origin != "local" {
+        return Err(AppError::Validation(format!(
+            "art {id} came from the source and cannot be deleted"
+        )));
+    }
+    conn.execute("DELETE FROM arts WHERE id = ?1", [id])
+        .map_err(|e| AppError::Db(format!("delete art {id}: {e}")))?;
+    Ok(())
+}
+
+/// Whether the same text is already in the collection, under any title.
+/// The Add screen asks before saving, so a double paste is visible.
+pub fn find_duplicate(conn: &Connection, content: &str) -> Result<Option<i64>, AppError> {
+    let normalized = trim_art_content(content);
+    if normalized.is_empty() {
+        return Ok(None);
+    }
+    conn.query_row(
+        "SELECT id FROM arts WHERE content = ?1 ORDER BY id LIMIT 1",
+        [&normalized],
+        |row| row.get(0),
+    )
+    .optional()
+    .map_err(|e| AppError::Db(format!("duplicate probe: {e}")))
+}
+
+/// The whole collection as a portable document. Ids are not exported: a
+/// category is identified by its slug and a seeded work by its `source`.
+pub fn export_catalog(conn: &Connection) -> Result<CatalogExport, AppError> {
+    let categories: Vec<ExportCategory> = read::categories(conn)?
+        .into_iter()
+        .map(|category| ExportCategory {
+            slug: category.slug,
+            title: category.title,
+            kind: category.kind,
+            sort: category.sort,
+        })
+        .collect();
+
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, source, title, content, author, copies, source_copies, favorite,
+                    origin, nsfw, created_at, added_at
+               FROM arts ORDER BY id",
+        )
+        .map_err(|e| AppError::Db(format!("prepare export: {e}")))?;
+    let rows = stmt
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, Option<String>>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, Option<String>>(4)?,
+                row.get::<_, i64>(5)?,
+                row.get::<_, i64>(6)?,
+                row.get::<_, i64>(7)? != 0,
+                row.get::<_, super::model::ArtOrigin>(8)?,
+                row.get::<_, i64>(9)? != 0,
+                row.get::<_, Option<i64>>(10)?,
+                row.get::<_, i64>(11)?,
+            ))
+        })
+        .map_err(|e| AppError::Db(format!("query export: {e}")))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| AppError::Db(format!("read export: {e}")))?;
+
+    let mut arts = Vec::with_capacity(rows.len());
+    for (
+        id,
+        source,
+        title,
+        content,
+        author,
+        copies,
+        source_copies,
+        favorite,
+        origin,
+        nsfw,
+        created_at,
+        added_at,
+    ) in rows
+    {
+        let category_slugs = read::categories_of(conn, id)?
+            .into_iter()
+            .map(|category| category.slug)
+            .collect();
+        arts.push(ExportArt {
+            source,
+            title,
+            content,
+            author,
+            copies,
+            source_copies,
+            favorite,
+            origin,
+            nsfw,
+            created_at,
+            added_at,
+            category_slugs,
+        });
+    }
+
+    Ok(CatalogExport {
+        format: EXPORT_FORMAT.to_string(),
+        schema: super::schema::CURRENT_VERSION,
+        exported_at: super::schema::now_seconds(),
+        categories,
+        arts,
+    })
+}
+
+/// Marker written into every export and required on import.
+pub const EXPORT_FORMAT: &str = "textdrop-catalog-1";
+/// Upper bound on an imported document, so a hostile file cannot exhaust RAM.
+pub const MAX_IMPORT_ARTS: usize = 50_000;
+
+/// Merge an export into the current collection.
+///
+/// Seeded rows match by `source`, the user's own by exact title and content;
+/// categories match by slug. Nothing is deleted: an import adds and refreshes,
+/// it never removes work the file does not mention.
+pub fn import_catalog(
+    conn: &Connection,
+    export: &CatalogExport,
+) -> Result<ImportSummaryDto, AppError> {
+    if export.format != EXPORT_FORMAT {
+        return Err(AppError::Validation(format!(
+            "not a TextDrop export: format {:?} is not {EXPORT_FORMAT}",
+            export.format
+        )));
+    }
+    if export.schema > super::schema::CURRENT_VERSION {
+        return Err(AppError::Validation(format!(
+            "export was written by a newer build (schema v{} > v{})",
+            export.schema,
+            super::schema::CURRENT_VERSION
+        )));
+    }
+    if export.arts.len() > MAX_IMPORT_ARTS {
+        return Err(AppError::Validation(format!(
+            "export holds {} works, over the {MAX_IMPORT_ARTS} cap",
+            export.arts.len()
+        )));
+    }
+
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| AppError::Db(format!("import transaction: {e}")))?;
+    let mut categories_added = 0i64;
+    let mut arts_added = 0i64;
+    let mut arts_updated = 0i64;
+
+    for category in &export.categories {
+        let title = category.title.trim();
+        if category.slug.is_empty() || title.is_empty() {
+            continue;
+        }
+        let existed: Option<i64> = tx
+            .query_row(
+                "SELECT id FROM categories WHERE slug = ?1",
+                [&category.slug],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(|e| AppError::Db(format!("import category probe: {e}")))?;
+        if existed.is_none() {
+            tx.execute(
+                "INSERT INTO categories (slug, title, kind, sort) VALUES (?1, ?2, ?3, ?4)",
+                rusqlite::params![category.slug, title, category.kind, category.sort],
+            )
+            .map_err(|e| AppError::Db(format!("import category {}: {e}", category.slug)))?;
+            categories_added += 1;
+        }
+    }
+
+    for art in &export.arts {
+        let title = art.title.trim();
+        let content = trim_art_content(&art.content);
+        if title.is_empty() || content.is_empty() {
+            continue;
+        }
+        let title: String = title.chars().take(MAX_TITLE_CHARS).collect();
+        let content: String = content.chars().take(MAX_CONTENT_CHARS).collect();
+        let author = art.author.clone().unwrap_or_default();
+        let keys = (
+            super::model::text_key(&format!("{title}\n{author}\n{content}")),
+            super::model::text_key(&title),
+            super::model::text_key(&author),
+        );
+
+        let existing: Option<i64> = match (&art.source, art.origin) {
+            (Some(source), super::model::ArtOrigin::Seed) => tx
+                .query_row("SELECT id FROM arts WHERE source = ?1", [source], |row| {
+                    row.get(0)
+                })
+                .optional()
+                .map_err(|e| AppError::Db(format!("import source probe: {e}")))?,
+            _ => tx
+                .query_row(
+                    "SELECT id FROM arts WHERE origin = 'local' AND title = ?1 AND content = ?2",
+                    rusqlite::params![title, content],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(|e| AppError::Db(format!("import local probe: {e}")))?,
+        };
+
+        let id: i64 = match existing {
+            Some(id) => {
+                // Local counters take the larger value: merging two machines
+                // must not lose copies made on either of them.
+                tx.execute(
+                    "UPDATE arts
+                        SET title = ?1, content = ?2, author = ?3, nsfw = ?4,
+                            copies = MAX(copies, ?5), source_copies = MAX(source_copies, ?6),
+                            favorite = MAX(favorite, ?7), search_text = ?8,
+                            title_key = ?9, author_key = ?10
+                      WHERE id = ?11",
+                    rusqlite::params![
+                        title,
+                        content,
+                        art.author,
+                        i64::from(art.nsfw),
+                        art.copies.max(0),
+                        art.source_copies.max(0),
+                        i64::from(art.favorite),
+                        keys.0,
+                        keys.1,
+                        keys.2,
+                        id,
+                    ],
+                )
+                .map_err(|e| AppError::Db(format!("import update {id}: {e}")))?;
+                arts_updated += 1;
+                id
+            }
+            None => tx
+                .query_row(
+                    "INSERT INTO arts
+                        (source, title, content, author, copies, source_copies, favorite,
+                         nsfw, origin, created_at, added_at, search_text, title_key, author_key)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+                     RETURNING id",
+                    rusqlite::params![
+                        art.source,
+                        title,
+                        content,
+                        art.author,
+                        art.copies.max(0),
+                        art.source_copies.max(0),
+                        i64::from(art.favorite),
+                        i64::from(art.nsfw),
+                        art.origin,
+                        art.created_at,
+                        art.added_at,
+                        keys.0,
+                        keys.1,
+                        keys.2,
+                    ],
+                    |row| row.get(0),
+                )
+                .map_err(|e| AppError::Db(format!("import insert: {e}")))?,
+        };
+        if existing.is_none() {
+            arts_added += 1;
+        }
+
+        for slug in &art.category_slugs {
+            tx.execute(
+                "INSERT OR IGNORE INTO art_categories (art_id, category_id)
+                 SELECT ?1, id FROM categories WHERE slug = ?2",
+                rusqlite::params![id, slug],
+            )
+            .map_err(|e| AppError::Db(format!("import link {slug}: {e}")))?;
+        }
+    }
+
+    tx.commit()
+        .map_err(|e| AppError::Db(format!("commit import: {e}")))?;
+    Ok(ImportSummaryDto {
+        arts_added,
+        arts_updated,
+        categories_added,
+    })
 }

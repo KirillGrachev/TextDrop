@@ -8,7 +8,13 @@ import {
   textKey,
   trimArtContent,
 } from '@/api/demo/demoBackend';
-import type { ArtDto, CategoryDto, SearchPageDto, SeedStatusDto } from '@/api/contracts';
+import type {
+  ArtDto,
+  CategoryDto,
+  ImportSummaryDto,
+  SearchPageDto,
+  SeedStatusDto,
+} from '@/api/contracts';
 
 const search = (params: SearchParamsDto) => demoInvoke<SearchPageDto>('search_arts', { params });
 
@@ -80,6 +86,49 @@ describe('demo catalog parity with the Rust storage layer', () => {
     const after = demoInvoke<ArtDto>('get_art', { id: first.id });
     expect(after.copies).toBe(1);
     expect(after.sourceCopies).toBe(first.sourceCopies);
+  });
+
+  it('edits and deletes the user work, and refuses seeded work', () => {
+    const id = demoInvoke<number>('add_art', {
+      input: { title: 'Mine', content: '^_^', categoryIds: [], nsfw: false },
+    });
+    demoInvoke('update_art', {
+      id,
+      input: { title: 'Renamed', content: 'o_O', categoryIds: [1], nsfw: true },
+    });
+    const edited = demoInvoke<ArtDto>('get_art', { id });
+    expect(edited.title).toBe('Renamed');
+    expect(edited.nsfw).toBe(true);
+    expect(edited.categories.map((category) => category.id)).toEqual([1]);
+
+    const seeded = search({}).items.find((art) => art.origin === 'seed')!;
+    expect(() =>
+      demoInvoke('update_art', {
+        id: seeded.id,
+        input: { title: 'x', content: 'y', categoryIds: [], nsfw: false },
+      }),
+    ).toThrow(/cannot be edited/);
+    expect(() => demoInvoke('delete_art', { id: seeded.id })).toThrow(/cannot be deleted/);
+
+    demoInvoke('delete_art', { id });
+    expect(() => demoInvoke('get_art', { id })).toThrow(/not found/);
+  });
+
+  it('marks favourites and finds a duplicate paste', () => {
+    const first = search({}).items[0];
+    demoInvoke('set_favorite', { id: first.id, favorite: true });
+    expect(search({ favorite: true }).items.map((art) => art.id)).toEqual([first.id]);
+    expect(demoInvoke<number | null>('find_duplicate', { content: first.content })).toBe(first.id);
+    expect(demoInvoke<number | null>('find_duplicate', { content: 'nothing like it' })).toBeNull();
+  });
+
+  it('exports and re-imports the collection without duplicating it', () => {
+    const count = demoInvoke<number>('export_catalog', { path: 'demo.json' });
+    expect(count).toBe(8);
+    const summary = demoInvoke<ImportSummaryDto>('import_catalog', { path: 'demo.json' });
+    expect(summary.artsAdded).toBe(0);
+    expect(summary.artsUpdated).toBe(8);
+    expect(search({ includeNsfw: true }).total).toBe(8);
   });
 
   it('paginates without overlap and clamps the limit', () => {
