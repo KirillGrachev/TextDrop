@@ -23,7 +23,7 @@
 > [!NOTE]
 > **Status: 0.2.0, pre-release.** The catalog, search, favourites, copying, the
 > add/edit form, export and import, the age gate, the settings screen and the
-> first-run seed are implemented and covered by 65 Rust tests, 95 frontend
+> first-run seed are implemented and covered by 65 Rust tests, 102 frontend
 > tests and an 18-step browser flow. Installers are built by CI but are not
 > code-signed, and the macOS bundle has never been run on a Mac. Read
 > [COMPATIBILITY.md](COMPATIBILITY.md) before relying on a build.
@@ -140,7 +140,7 @@ The core crate commands need no GTK, no WebKit and no frontend build. Use
 `--workspace` instead of `-p textdrop-catalog` to check the shell as well; that
 path does need the platform dependencies and a built `dist/`.
 
-Current numbers: 65 Rust tests, 95 frontend tests in 17 files, 18 end-to-end
+Current numbers: 65 Rust tests, 102 frontend tests in 18 files, 18 end-to-end
 steps, coverage 83.9% statements / 74.3% branches over the logic layers, and a
 629 KiB script bundle against a 700 KiB budget. Details and the manual
 checklist are in [TESTING.md](TESTING.md).

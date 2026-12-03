@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Rust core | `cargo test --manifest-path src-tauri/Cargo.toml -p textdrop-catalog` | 65 tests: storage, migrations, parser, HTTP policy, seed pipeline |
 | Rust workspace | `cargo test --manifest-path src-tauri/Cargo.toml --workspace` | The same plus the shell; needs platform deps and a built `dist/` |
-| Frontend unit | `npm test` | 95 tests in 17 files: API bridge, demo backend, store, hooks, components and every screen |
+| Frontend unit | `npm test` | 102 tests in 18 files: API bridge, demo backend, store, hooks, components and every screen |
 | Coverage | `npm run test:coverage` | v8 coverage with thresholds over `src/{api,lib,hooks,store}` |
 | End-to-end | `npm run test:e2e` | 18 Playwright steps against the browser demo |
 | Consistency | `npm run check:locales`, `check:version`, `check:contracts`, `check:bundle` | Dictionary parity, version agreement, IPC parity, bundle budget |
@@ -72,6 +72,16 @@ edit, delete with and without confirmation, malformed id), Settings and About.
 Thresholds apply to the logic layers, not to JSX: 70% statements, functions and
 lines, 60% branches. A pixel change must not fail the build; an untested
 reducer or parser must.
+
+### Accessibility
+
+`src/test/__tests__/screens.a11y.test.tsx` runs [axe](https://github.com/dequelabs/axe-core)
+over every rendered screen through `vitest-axe` and fails on any violation.
+This is deliberately a test and not a lint plugin: `eslint-plugin-jsx-a11y`
+6.10.2 declares peer `eslint <= 9`, so `npm ci` refuses it against ESLint 10,
+and a static rule cannot see the rendered name of a control anyway. Colour
+contrast needs a real layout engine, so axe reports it as incomplete under
+jsdom; it stays on the manual checklist.
 
 ## End-to-end
 

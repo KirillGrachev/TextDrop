@@ -67,6 +67,9 @@ All notable changes to this project are documented here. The format follows
   clipboard is not a dead end and a screen reader announces what the block is.
 - **Card titles are text, not only an aria label**, and the category chips
   report their state with `aria-pressed`.
+- **The 18+ switch in the editor is a button**, so it is focusable, answers
+  Enter and Space by itself and carries its own accessible name; the previous
+  `span[role=switch]` had none, which axe reported as a serious violation.
 - **Screens are loaded on demand** and the long-lived libraries are split into
   their own chunks: the first paint no longer carries the catalog, the editor
   and the settings screen, and no chunk crosses the 500 kB warning line.
@@ -76,13 +79,16 @@ All notable changes to this project are documented here. The format follows
 - Rust core: 63 unit tests plus 2 seed-pipeline integration tests, including
   the v1→v2 backfill, the counter split, stale withdrawal, Unicode search and
   a 10 000-row responsiveness budget.
-- Frontend: 95 tests in 17 files. The screens are covered as screens — catalog
+- Frontend: 102 tests in 18 files. The screens are covered as screens — catalog
   filters and URL state, the add/edit form (counters, draft, duplicate, chat
   length), the art card (favourite, edit, delete, malformed id), Home, Settings
   and About.
 - Browser flow: 18 Playwright steps, including a reload with filters, the
   shortcut, a favourite that survives navigation, edit and delete, and the
   duplicate banner.
+- Accessibility: axe over all seven screens (`vitest-axe`), failing on any
+  violation. The lint plugin was dropped instead of forced: its latest release
+  does not support ESLint 10.
 
 ## [0.2.0] - 2026-12-03
 
