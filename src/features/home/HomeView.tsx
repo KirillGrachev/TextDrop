@@ -15,7 +15,8 @@ export function HomeView() {
 
   const popular = useArtsSearch({ sort: 'popular', limit: 4 });
 
-  // Ctrl+K focuses the search field from anywhere in the shell.
+  // On Home the shortcut focuses the hero field, as the kbd hint promises.
+  // Everywhere else the shell opens the catalog search (see App).
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {

@@ -39,6 +39,19 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        // Long-lived libraries get their own chunks: an application release no
+        // longer invalidates the cached React or animation runtime, and no
+        // single chunk crosses the 500 kB warning line.
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router-dom'],
+          query: ['@tanstack/react-query'],
+          motion: ['motion'],
+          i18n: ['i18next', 'react-i18next'],
+        },
+      },
+    },
   },
   test: {
     environment: 'jsdom',
