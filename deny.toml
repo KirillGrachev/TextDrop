@@ -2,11 +2,13 @@
 # there; keep the two files in sync in the same commit.
 [advisories]
 version = 2
-ignore = [
-    # chrono: unactivated optional dependency of serde_with, never compiled.
-    # See osv-scanner.toml for the evidence and the review date.
-    "RUSTSEC-2026-0543",
-]
+# No ignore list here, deliberately. osv-scanner.toml suppresses
+# RUSTSEC-2026-0543 (chrono) because OSV reads the raw lockfile, where chrono
+# appears as an unactivated optional dependency of serde_with. cargo-deny
+# resolves the real dependency graph, does not see chrono at all, and reports
+# an unused ignore as `advisory-not-detected`. Leaving the entry out means this
+# job starts failing the day chrono becomes reachable, which is the point.
+ignore = []
 
 [licenses]
 version = 2
