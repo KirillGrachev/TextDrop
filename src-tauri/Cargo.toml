@@ -34,7 +34,19 @@ tauri-plugin-dialog = "2.9"
 serde_json = "1"
 
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter", "registry"] }
+# The reveal fallback sleeps on Tauri's tokio runtime.
+tokio = { version = "1", features = ["time"] }
+
+# Daily log file next to the application data. A packaged Windows build has no
+# console (windows_subsystem = "windows"), so stderr alone loses everything.
+tracing-appender = "0.2"
+
+# One instance per user: a second launch focuses the running window instead of
+# opening the same database twice and seeding it in parallel.
+tauri-plugin-single-instance = "2"
+# Window geometry survives a restart (size, position, maximized, monitor).
+tauri-plugin-window-state = "2"
 
 [profile.release]
 panic = "abort"

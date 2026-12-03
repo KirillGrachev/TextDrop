@@ -8,6 +8,10 @@ version = 2
 # resolves the real dependency graph, does not see chrono at all, and reports
 # an unused ignore as `advisory-not-detected`. Leaving the entry out means this
 # job starts failing the day chrono becomes reachable, which is the point.
+#
+# The zbus family (RUSTSEC-2026-0370/0371/0372) is suppressed there for the same
+# reason in reverse: they are "unmaintained" notices, which cargo-deny reports
+# as warnings, while OSV counts every advisory. Neither is a vulnerability.
 ignore = []
 
 [licenses]

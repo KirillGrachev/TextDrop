@@ -3,7 +3,7 @@
 #
 # Verified on 2026-12-03 against both lockfiles:
 #   npm audit  -> 0 advisories (cross-spawn and minimatch pinned via overrides)
-#   OSV (cargo) -> only the entry below
+#   OSV (cargo) -> only the entries below
 # `url` was raised to 2.5.9 (RUSTSEC-2026-0592) and `cookie` to 0.18.3
 # (RUSTSEC-2026-0594 / GHSA-8wcq-xq25-7fhm) instead of being suppressed.
 
@@ -16,3 +16,25 @@
 id = "RUSTSEC-2026-0543"
 ignoreUntil = 2027-02-28
 reason = "chrono is an unactivated optional dependency of serde_with; not compiled into the app. Unmaintained notice, no fixed release."
+
+# zbus_names, zvariant and zvariant_derive reach the lockfile through one path
+# only: tauri-plugin-single-instance 2.5.5 -> zbus 5.19, declared under
+# `cfg(target_os = "linux")`. `cargo tree -i zbus_names` and `-i zvariant` show
+# no other parent. All three advisories are "unmaintained" notices, not
+# vulnerabilities: the crates were merged into zbus 6 as modules, so there is
+# no fixed 5.x release to upgrade to and nothing to patch in TextDrop.
+# Re-check when the plugin moves to zbus 6; drop these entries then.
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0371"
+ignoreUntil = 2027-02-28
+reason = "zbus_names is unmaintained, not vulnerable; Linux-only transitive dependency of tauri-plugin-single-instance via zbus 5. No fixed release."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0370"
+ignoreUntil = 2027-02-28
+reason = "zvariant is unmaintained, not vulnerable; Linux-only transitive dependency of tauri-plugin-single-instance via zbus 5. No fixed release."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0372"
+ignoreUntil = 2027-02-28
+reason = "zvariant_derive is unmaintained, not vulnerable; Linux-only transitive dependency of tauri-plugin-single-instance via zbus 5. No fixed release."

@@ -26,6 +26,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Installed builds keep a log.** A daily rolling file under the platform log
+  directory (`textdrop.log.YYYY-MM-DD`), plus a panic hook that records the
+  location before the process aborts. A packaged Windows build has no console,
+  so every diagnostic used to disappear. About shows the directory.
+- **A broken bundle can no longer leave an invisible window.** If the
+  interface does not report readiness within 8 s, Rust shows and focuses the
+  window itself and logs a warning.
+- **One instance per user.** A second launch focuses the running window
+  instead of opening the same database twice.
+- **Window geometry survives a restart** (size, position, maximized state).
 - **A refresh no longer destroys local statistics.** `copies` (copies made
   here) and `source_copies` (the published number) are separate columns; the
   upsert updates only the latter. Popularity ordering uses the sum.

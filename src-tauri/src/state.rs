@@ -15,6 +15,8 @@ pub struct AppState {
     seed_running: Arc<AtomicBool>,
     /// Message of the last failed seeding attempt (banner and status).
     last_seed_error: Mutex<Option<String>>,
+    /// Set when the interface reports readiness, read by the reveal fallback.
+    window_shown: Arc<AtomicBool>,
 }
 
 impl AppState {
@@ -24,6 +26,7 @@ impl AppState {
             catalog: Catalog::open(data_dir)?,
             seed_running: Arc::new(AtomicBool::new(false)),
             last_seed_error: Mutex::new(None),
+            window_shown: Arc::new(AtomicBool::new(false)),
         })
     }
 
@@ -40,6 +43,11 @@ impl AppState {
             .map(|_| SeedRunGuard {
                 flag: Arc::clone(&self.seed_running),
             })
+    }
+
+    /// Handle to the readiness flag shared with the reveal fallback.
+    pub fn window_shown(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.window_shown)
     }
 
     /// Whether a seeding run is in flight.
@@ -84,6 +92,7 @@ mod tests {
             catalog: Catalog::open_in_memory().unwrap(),
             seed_running: Arc::new(AtomicBool::new(false)),
             last_seed_error: Mutex::new(None),
+            window_shown: Arc::new(AtomicBool::new(false)),
         }
     }
 
