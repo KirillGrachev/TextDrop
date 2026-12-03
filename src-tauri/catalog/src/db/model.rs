@@ -63,6 +63,69 @@ impl ToSql for CategoryKind {
     }
 }
 
+/// Where a work came from: the source seed or the user's own collection.
+///
+/// Only `local` work may be edited or deleted from the interface; seeded rows
+/// are refreshed by the next run and would lose the edit anyway.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ArtOrigin {
+    /// Parsed from the source listing.
+    Seed,
+    /// Added by the user in this installation.
+    Local,
+}
+
+impl ArtOrigin {
+    /// The exact token stored in the `arts.origin` CHECK constraint.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ArtOrigin::Seed => "seed",
+            ArtOrigin::Local => "local",
+        }
+    }
+}
+
+impl std::str::FromStr for ArtOrigin {
+    type Err = AppError;
+
+    fn from_str(raw: &str) -> Result<Self, Self::Err> {
+        match raw {
+            "seed" => Ok(ArtOrigin::Seed),
+            "local" => Ok(ArtOrigin::Local),
+            other => Err(AppError::Db(format!("unknown art origin: {other}"))),
+        }
+    }
+}
+
+impl FromSql for ArtOrigin {
+    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+        value
+            .as_str()?
+            .parse()
+            .map_err(|_| FromSqlError::Other("unknown art origin".into()))
+    }
+}
+
+impl ToSql for ArtOrigin {
+    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
+        Ok(ToSqlOutput::from(self.as_str()))
+    }
+}
+
+/// Case-folded search key for a piece of text.
+///
+/// SQLite `LIKE` folds ASCII case only, so `Кот` was never found by `кот`.
+/// The folding is done here, in Rust, where Unicode is available, and stored
+/// in `search_text` / `title_key` / `author_key`; the query folds its input the
+/// same way. `ё` folds to `е` because Russian keyboards and habits treat them
+/// as interchangeable in search.
+///
+/// Mirrored by `textKey` in `src/api/demo/demoBackend.ts`.
+pub fn text_key(raw: &str) -> String {
+    raw.to_lowercase().replace('ё', "е")
+}
+
 /// Catalog ordering. `Popular` is the default: most copied first.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "lowercase")]
@@ -72,6 +135,8 @@ pub enum SortOrder {
     Popular,
     /// Most recently added first.
     New,
+    /// Alphabetical by the case-folded title.
+    Title,
 }
 
 /// A catalog category: a source tag (type/region) or a user one (custom).
@@ -93,7 +158,13 @@ pub struct ArtDto {
     pub title: String,
     pub content: String,
     pub author: Option<String>,
+    /// Copies made in this installation. Never overwritten by a seed run.
     pub copies: i64,
+    /// Copy counter published by the source; 0 for the user's own work.
+    pub source_copies: i64,
+    /// Marked as a favourite by the user.
+    pub favorite: bool,
+    pub origin: ArtOrigin,
     pub nsfw: bool,
     pub created_at: Option<i64>,
     pub added_at: i64,
@@ -106,6 +177,12 @@ pub struct ArtDto {
 pub struct SearchParamsDto {
     pub query: Option<String>,
     pub category_id: Option<i64>,
+    /// Substring of the author name, case-folded like `query`.
+    pub author: Option<String>,
+    /// Restrict to seeded or to the user's own work.
+    pub origin: Option<ArtOrigin>,
+    /// Only favourites when true.
+    pub favorite: Option<bool>,
     pub sort: Option<SortOrder>,
     /// Include NSFW work. Without the flag the result set is strictly safe.
     pub include_nsfw: Option<bool>,
@@ -159,6 +236,26 @@ mod tests {
         .unwrap();
         assert_eq!(params.sort, Some(SortOrder::New));
         assert_eq!(params.category_id, None);
+    }
+
+    #[test]
+    fn text_key_folds_unicode_case_and_yo() {
+        assert_eq!(text_key("Кот"), "кот");
+        assert_eq!(text_key("ЁЖИК"), "ежик");
+        assert_eq!(text_key("KOREA"), "korea");
+        assert_eq!(text_key("한국"), "한국");
+    }
+
+    #[test]
+    fn origin_tokens_match_the_schema_check_constraint() {
+        for origin in [ArtOrigin::Seed, ArtOrigin::Local] {
+            assert_eq!(origin.as_str().parse::<ArtOrigin>().unwrap(), origin);
+            assert_eq!(
+                serde_json::to_value(origin).unwrap(),
+                serde_json::json!(origin.as_str())
+            );
+        }
+        assert!("remote".parse::<ArtOrigin>().is_err());
     }
 
     #[test]

@@ -63,9 +63,14 @@ impl Catalog {
             conn: Arc::new(Mutex::new(conn)),
         };
 
+        // Structural check on every open, not only before a migration: a
+        // corrupt file at the current version used to surface as a random
+        // query failure much later, with no hint that the file is the problem.
         let version = catalog.with_conn(schema::current_version)?;
-        if version > 0 && version < schema::CURRENT_VERSION {
+        if version > 0 {
             catalog.with_conn(schema::quick_check)?;
+        }
+        if version > 0 && version < schema::CURRENT_VERSION {
             snapshot_before_migration(&catalog, dir, version)?;
         }
 
@@ -173,10 +178,16 @@ mod persistence_tests {
     fn open_creates_the_database_and_is_idempotent() {
         let dir = tempfile::tempdir().unwrap();
         let first = Catalog::open(dir.path()).unwrap();
-        assert_eq!(first.with_conn(schema::current_version).unwrap(), 1);
+        assert_eq!(
+            first.with_conn(schema::current_version).unwrap(),
+            schema::CURRENT_VERSION
+        );
         drop(first);
         let second = Catalog::open(dir.path()).unwrap();
-        assert_eq!(second.with_conn(schema::current_version).unwrap(), 1);
+        assert_eq!(
+            second.with_conn(schema::current_version).unwrap(),
+            schema::CURRENT_VERSION
+        );
         assert!(dir.path().join("textdrop.db").exists());
     }
 

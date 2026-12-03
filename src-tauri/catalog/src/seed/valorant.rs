@@ -39,7 +39,8 @@ const TYPE_TAGS: &[&str] = &[
 /// Per-card limits. The page is remote input: one malformed card must not be
 /// able to put a multi-megabyte blob into the local database.
 const MAX_CONTENT_CHARS: usize = 20_000;
-const MAX_TITLE_CHARS: usize = 200;
+/// Same limit as the Add form: one rule for a seeded and a user title.
+const MAX_TITLE_CHARS: usize = write::MAX_TITLE_CHARS;
 /// Upper bound on cards accepted from a single page.
 const MAX_CARDS: usize = 5_000;
 

@@ -16,8 +16,9 @@ use crate::error::AppError;
 use crate::seed::model::SeedArt;
 
 /// Limits on user input: an accidentally pasted log or binary blob must not
-/// become an "art" and bloat the database.
-const MAX_TITLE_CHARS: usize = 120;
+/// become an "art" and bloat the database. The parser shares the title limit,
+/// so a seeded row and a user row are validated by the same rule.
+pub const MAX_TITLE_CHARS: usize = 120;
 const MAX_CONTENT_CHARS: usize = 20_000;
 /// Limit on a user category name.
 const MAX_CATEGORY_TITLE_CHARS: usize = 40;
@@ -62,10 +63,19 @@ pub fn add_art(conn: &Connection, input: &AddArtInput) -> Result<i64, AppError> 
     let now = now_seconds();
     let id: i64 = tx
         .query_row(
-            "INSERT INTO arts (source, title, content, author, copies, nsfw, origin, created_at, added_at)
-             VALUES (NULL, ?1, ?2, NULL, 0, ?3, 'local', ?4, ?4)
+            "INSERT INTO arts
+                (source, title, content, author, copies, source_copies, favorite, nsfw,
+                 origin, created_at, added_at, search_text, title_key, author_key)
+             VALUES (NULL, ?1, ?2, NULL, 0, 0, 0, ?3, 'local', ?4, ?4, ?5, ?6, '')
              RETURNING id",
-            rusqlite::params![title, content, i64::from(input.nsfw), now],
+            rusqlite::params![
+                title,
+                content,
+                i64::from(input.nsfw),
+                now,
+                super::model::text_key(&format!("{title}\n\n{content}")),
+                super::model::text_key(title),
+            ],
             |row| row.get(0),
         )
         .map_err(|e| AppError::Db(format!("insert art: {e}")))?;
@@ -128,12 +138,34 @@ pub fn increment_copies(conn: &Connection, id: i64) -> Result<(), AppError> {
     Ok(())
 }
 
-/// Upsert seeded works by their unique `source`. A repeat run does not skip
-/// existing rows, it refreshes them (content, counters, author), which is how
-/// an already seeded database is repaired after a parser fix. User work
-/// (`source IS NULL`) is never touched.
+/// Mark or unmark a work as a favourite. Works for seeded and local rows:
+/// the mark is local state and survives every refresh.
+pub fn set_favorite(conn: &Connection, id: i64, favorite: bool) -> Result<(), AppError> {
+    let changed = conn
+        .execute(
+            "UPDATE arts SET favorite = ?1 WHERE id = ?2",
+            rusqlite::params![i64::from(favorite), id],
+        )
+        .map_err(|e| AppError::Db(format!("set favorite {id}: {e}")))?;
+    if changed == 0 {
+        return Err(AppError::NotFound(format!("art {id} not found")));
+    }
+    Ok(())
+}
+
+/// Upsert seeded works by their unique `source`. A repeat run refreshes the
+/// source-owned fields (content, author, the published counter), which is how
+/// an already seeded database is repaired after a parser fix.
 ///
-/// Returns `(inserted, updated)`.
+/// **Local state is never overwritten.** `copies` counts copies made in this
+/// installation and `favorite` is the user's mark: both are left alone. The
+/// published number lands in `source_copies`, and popularity ordering uses the
+/// sum. Until v2 the two shared one column, so every refresh silently reset
+/// the user's statistics.
+///
+/// Rows that disappeared from the source are removed, and source categories
+/// left without work are pruned; user work and custom categories are never
+/// touched. Returns `(inserted, updated)`.
 pub fn upsert_seed(conn: &Connection, arts: &[SeedArt]) -> Result<(i64, i64), AppError> {
     let tx = conn
         .unchecked_transaction()
@@ -144,6 +176,7 @@ pub fn upsert_seed(conn: &Connection, arts: &[SeedArt]) -> Result<(i64, i64), Ap
 
     // Tag slugs repeat across the whole page: resolve each one once per run.
     let mut category_ids: HashMap<String, i64> = HashMap::new();
+    let mut seen_sources: HashSet<String> = HashSet::with_capacity(arts.len());
 
     let mut insert_category = tx
         .prepare(
@@ -159,15 +192,19 @@ pub fn upsert_seed(conn: &Connection, arts: &[SeedArt]) -> Result<(i64, i64), Ap
     let mut upsert_art = tx
         .prepare(
             "INSERT INTO arts
-                (source, title, content, author, copies, nsfw, origin, created_at, added_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'seed', ?7, ?8)
+                (source, title, content, author, copies, source_copies, favorite, nsfw,
+                 origin, created_at, added_at, search_text, title_key, author_key)
+             VALUES (?1, ?2, ?3, ?4, 0, ?5, 0, ?6, 'seed', ?7, ?8, ?9, ?10, ?11)
              ON CONFLICT(source) DO UPDATE SET
                 title = excluded.title,
                 content = excluded.content,
                 author = excluded.author,
-                copies = excluded.copies,
+                source_copies = excluded.source_copies,
                 nsfw = excluded.nsfw,
-                created_at = excluded.created_at
+                created_at = excluded.created_at,
+                search_text = excluded.search_text,
+                title_key = excluded.title_key,
+                author_key = excluded.author_key
              RETURNING id",
         )
         .map_err(|e| AppError::Db(format!("prepare art upsert: {e}")))?;
@@ -200,6 +237,7 @@ pub fn upsert_seed(conn: &Connection, arts: &[SeedArt]) -> Result<(i64, i64), Ap
         }
 
         let source = format!("valoranttextart:{}", art.post_id);
+        seen_sources.insert(source.clone());
         // One lookup classifies the row; the upsert itself returns the id, so
         // no second lookup is needed afterwards.
         let existed = select_art
@@ -208,6 +246,7 @@ pub fn upsert_seed(conn: &Connection, arts: &[SeedArt]) -> Result<(i64, i64), Ap
             .map_err(|e| AppError::Db(format!("probe seed art {}: {e}", art.post_id)))?
             .is_some();
 
+        let author = art.author.clone().unwrap_or_default();
         let id: i64 = upsert_art
             .query_row(
                 rusqlite::params![
@@ -218,7 +257,10 @@ pub fn upsert_seed(conn: &Connection, arts: &[SeedArt]) -> Result<(i64, i64), Ap
                     art.copies,
                     i64::from(art.nsfw),
                     art.created_at,
-                    now
+                    now,
+                    super::model::text_key(&format!("{}\n{author}\n{}", art.title, art.content)),
+                    super::model::text_key(&art.title),
+                    super::model::text_key(&author),
                 ],
                 |row| row.get(0),
             )
@@ -236,6 +278,45 @@ pub fn upsert_seed(conn: &Connection, arts: &[SeedArt]) -> Result<(i64, i64), Ap
                 .map_err(|e| AppError::Db(format!("link seed category: {e}")))?;
         }
     }
+
+    // Withdraw work the source no longer publishes. The parser fails closed
+    // on an empty page, so reaching this point means the listing was read in
+    // full and the absence of a post id is real, not a partial fetch.
+    let stale: Vec<i64> = {
+        let mut stmt = tx
+            .prepare("SELECT id, source FROM arts WHERE origin = 'seed'")
+            .map_err(|e| AppError::Db(format!("prepare stale scan: {e}")))?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+            })
+            .map_err(|e| AppError::Db(format!("query stale scan: {e}")))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| AppError::Db(format!("read stale scan: {e}")))?;
+        rows.into_iter()
+            .filter(|(_, source)| !seen_sources.contains(source))
+            .map(|(id, _)| id)
+            .collect()
+    };
+    for id in &stale {
+        tx.execute("DELETE FROM arts WHERE id = ?1 AND origin = 'seed'", [id])
+            .map_err(|e| AppError::Db(format!("withdraw stale art {id}: {e}")))?;
+    }
+    if !stale.is_empty() {
+        tracing::info!(
+            "withdrew {} seeded works absent from the source",
+            stale.len()
+        );
+    }
+
+    // Source categories nobody references any more; custom ones stay.
+    tx.execute(
+        "DELETE FROM categories
+          WHERE kind != 'custom'
+            AND NOT EXISTS (SELECT 1 FROM art_categories ac WHERE ac.category_id = categories.id)",
+        [],
+    )
+    .map_err(|e| AppError::Db(format!("prune empty categories: {e}")))?;
 
     drop(insert_category);
     drop(select_category);
