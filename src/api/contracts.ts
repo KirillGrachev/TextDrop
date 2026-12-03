@@ -11,7 +11,10 @@
 export type CategoryKind = 'type' | 'region' | 'custom';
 
 /** Catalog ordering. */
-export type SortOrder = 'popular' | 'new';
+export type SortOrder = 'popular' | 'new' | 'title';
+
+/** Where a work came from: the source seed or the user's own collection. */
+export type ArtOrigin = 'seed' | 'local';
 
 /** A catalog category: a source tag (type/region) or a user one (custom). */
 export interface CategoryDto {
@@ -28,7 +31,13 @@ export interface ArtDto {
   title: string;
   content: string;
   author: string | null;
+  /** Copies made in this installation. Never overwritten by a seed run. */
   copies: number;
+  /** Copy counter published by the source; 0 for the user's own work. */
+  sourceCopies: number;
+  /** Marked as a favourite by the user. */
+  favorite: boolean;
+  origin: ArtOrigin;
   nsfw: boolean;
   createdAt: number | null;
   addedAt: number;
@@ -39,6 +48,12 @@ export interface ArtDto {
 export interface SearchParamsDto {
   query?: string | null;
   categoryId?: number | null;
+  /** Substring of the author name, case-folded like `query`. */
+  author?: string | null;
+  /** Restrict to seeded or to the user's own work. */
+  origin?: ArtOrigin | null;
+  /** Only favourites when true. */
+  favorite?: boolean | null;
   sort?: SortOrder | null;
   /** Include NSFW work. Without the flag the result set is strictly safe. */
   includeNsfw?: boolean | null;

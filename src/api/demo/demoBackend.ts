@@ -6,11 +6,10 @@
  * outside Tauri. It is the only place outside `backend.ts` that knows the
  * command names, and it never reaches the network or the filesystem.
  *
- * Deliberate differences from the Rust side, both documented in
- * docs/ARCHITECTURE.md:
- * - matching is `toLowerCase().includes(...)`, which folds non-ASCII case too,
- *   while SQLite `LIKE` only folds ASCII;
- * - state lives in module memory and is reset on reload, not in SQLite.
+ * The only deliberate difference from the Rust side is where state lives:
+ * module memory reset on reload, not SQLite. Matching, ordering, filters and
+ * validation are kept in step with `textdrop-catalog` and pinned by the shared
+ * cases in `src/api/demo/__tests__`.
  */
 import type {
   AddArtInput,
@@ -54,6 +53,15 @@ export function resetDemoCatalog(): void {
   state = initialState();
 }
 
+/**
+ * Mirrors `db::model::text_key`: Unicode lower case with `ё` folded to `е`.
+ * SQLite cannot do this itself, so the Rust side stores folded keys and folds
+ * the query the same way.
+ */
+export function textKey(raw: string): string {
+  return raw.toLowerCase().replace(/ё/g, 'е');
+}
+
 /** Mirrors `db::write::slugify`. */
 export function slugify(title: string): string {
   let slug = '';
@@ -91,15 +99,19 @@ function categoriesOf(artId: number): CategoryDto[] {
 }
 
 function search(params: SearchParamsDto): SearchPageDto {
-  const query = (params.query ?? '').trim().toLowerCase();
+  const query = textKey((params.query ?? '').trim());
+  const author = textKey((params.author ?? '').trim());
   const includeNsfw = params.includeNsfw === true;
   const matched = state.arts.filter((art) => {
     if (!includeNsfw && art.nsfw) return false;
     if (params.categoryId != null && !art.categories.some((c) => c.id === params.categoryId)) {
       return false;
     }
+    if (params.origin != null && art.origin !== params.origin) return false;
+    if (params.favorite === true && !art.favorite) return false;
+    if (author && !textKey(art.author ?? '').includes(author)) return false;
     if (query) {
-      const haystack = `${art.title}\n${art.content}`.toLowerCase();
+      const haystack = textKey(`${art.title}\n${art.author ?? ''}\n${art.content}`);
       if (!haystack.includes(query)) return false;
     }
     return true;
@@ -110,7 +122,13 @@ function search(params: SearchParamsDto): SearchPageDto {
     if (sort === 'new') {
       return b.addedAt - a.addedAt || b.id - a.id;
     }
-    return b.copies - a.copies || b.addedAt - a.addedAt || b.id - a.id;
+    if (sort === 'title') {
+      const left = textKey(a.title);
+      const right = textKey(b.title);
+      return left < right ? -1 : left > right ? 1 : a.id - b.id;
+    }
+    const popularity = (art: ArtDto) => art.copies + art.sourceCopies;
+    return popularity(b) - popularity(a) || b.addedAt - a.addedAt || b.id - a.id;
   });
 
   const limit = Math.min(Math.max(params.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
@@ -133,7 +151,12 @@ function similar(id: number, limit: number): ArtDto[] {
       overlap: art.categories.filter((category) => targetIds.has(category.id)).length,
     }))
     .filter((entry) => entry.overlap > 0)
-    .sort((a, b) => b.overlap - a.overlap || b.art.copies - a.art.copies || b.art.id - a.art.id)
+    .sort(
+      (a, b) =>
+        b.overlap - a.overlap ||
+        b.art.copies + b.art.sourceCopies - (a.art.copies + a.art.sourceCopies) ||
+        b.art.id - a.art.id,
+    )
     .slice(0, capped)
     .map((entry) => ({ ...entry.art }));
 }
@@ -206,6 +229,9 @@ function addArt(input: AddArtInput): number {
     content,
     author: null,
     copies: 0,
+    sourceCopies: 0,
+    favorite: false,
+    origin: 'local',
     nsfw: input.nsfw,
     createdAt: now,
     addedAt: now,
