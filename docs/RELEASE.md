@@ -15,6 +15,25 @@ One version for the whole product, declared in four places:
 it before anything is built. Update [CHANGELOG.md](CHANGELOG.md) in the same
 commit.
 
+## Tauri npm and Rust pairs
+
+The same check pairs the Tauri npm packages with their Rust crates:
+
+| npm package | Rust crate |
+| --- | --- |
+| `@tauri-apps/api` | `tauri` |
+| `@tauri-apps/plugin-clipboard-manager` | `tauri-plugin-clipboard-manager` |
+
+`tauri build` refuses to run when a pair differs in major or minor. It compares
+the versions that are actually installed, so the check reads `package-lock.json`
+and `Cargo.lock`, not the declared ranges: a caret range that still resolves to
+an older minor is exactly how the drift appears.
+
+Nothing else in CI runs the Tauri CLI, so without this check the first place the
+mismatch shows up is the release job — after the tag has been pushed. When a
+crate is bumped, bump its npm package in the same commit and refresh both
+lockfiles.
+
 `Cargo.lock` records both crate versions: run
 `cargo check --manifest-path src-tauri/Cargo.toml` after the bump so the
 lockfile is refreshed, and commit it.
