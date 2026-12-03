@@ -73,6 +73,7 @@ rather than a feature:
 - a TextDrop server, accounts, sync between machines or telemetry;
 - uploading user art anywhere;
 - a mobile or narrow-width layout;
-- editing or deleting seeded content from the interface;
+- editing or deleting **seeded** content from the interface (your own work is
+  editable and deletable, and the whole collection can be exported/imported);
 - languages other than Russian and English;
 - code-signed installers (see [RELEASE.md](RELEASE.md) for the current state).
