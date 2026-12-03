@@ -67,6 +67,9 @@ export function Modal({ title, onClose, children, width = 420 }: ModalProps) {
 
   return (
     <div
+      // The backdrop is a mouse convenience only: Escape closes the dialog for
+      // keyboard users, and the panel itself holds the focus trap.
+      role="presentation"
       className="fixed inset-0 z-50 grid place-items-center bg-foreground/30 backdrop-blur-[2px]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
