@@ -1,0 +1,10 @@
+name: TextDrop CodeQL
+
+# Everything that ships is in scope. The captured upstream page under
+# src-tauri/catalog/tests/fixtures is test data, not authored source, and the
+# generated Tauri ACL schemas are build output.
+paths-ignore:
+  - src-tauri/catalog/tests/fixtures/**
+  - src-tauri/gen/**
+  - dist/**
+  - coverage/**

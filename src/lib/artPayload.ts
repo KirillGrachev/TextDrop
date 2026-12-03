@@ -1,14 +1,18 @@
 /**
- * Кодирование арта для игрового чата.
+ * Encode an art for the game chat.
  *
- * Источник и чат VALORANT ожидают арт ОДНОЙ строкой, разделённой пробелами:
- * переносы при вставке в игру съедаются, и многострочная вставка ломает рисунок.
- * Приложение хранит и показывает арт построчно (см. реконструкцию переносов
- * в Rust-парсере), а в буфер обмена отдаёт игровой payload: строки, склеенные
- * одиночными пробелами (края строк не значимы в игровом payload). Для блочной графики это обратимо в обе стороны.
+ * The source and the VALORANT chat expect the art as ONE line separated by
+ * spaces: pasted line breaks are eaten by the game and a multi-line paste
+ * breaks the drawing. The application stores and renders the art per line
+ * (see the line-break reconstruction in the Rust parser) and puts the game
+ * payload on the clipboard: lines joined by single spaces, edges trimmed.
+ * For block graphics the transformation is reversible in both directions.
  */
 export function toGamePayload(content: string): string {
-  const lines = content.replace(/\r/g, '').split('\n').map((line) => line.trim());
+  const lines = content
+    .replace(/\r/g, '')
+    .split('\n')
+    .map((line) => line.trim());
   while (lines.length > 0 && lines[0].trim() === '') {
     lines.shift();
   }

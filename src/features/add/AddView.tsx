@@ -12,9 +12,9 @@ import { describeError } from '@/lib/errors';
 import { cn } from '@/lib/utils';
 
 /**
- * Добавление арта: заголовок, редактор с номерами строк, живое превью,
- * категории-чипы с созданием своих и флаг 18+.
- * Запись идёт в локальную базу (команда `add_art`), без сервера.
+ * Add an art: title, editor with line numbers, live preview, category chips
+ * with inline creation, and the 18+ flag. The write goes to the local database
+ * through the `add_art` command; there is no server.
  */
 export function AddView() {
   const { t } = useTranslation();
@@ -43,7 +43,7 @@ export function AddView() {
     });
   }
 
-  /** Создать категорию и сразу выбрать её: результат виден в один клик. */
+  /** Create a category and select it immediately: one click, visible result. */
   async function createCategoryFromInput() {
     const name = newCategory.trim();
     if (!name) {
@@ -56,7 +56,7 @@ export function AddView() {
       setNewCategory('');
     } catch (error) {
       const normalized = describeError(error);
-      toast.error(t(`errors.${normalized.code}`, normalized.message));
+      toast.error(t(`errors.${normalized.localeCode()}`, normalized.message));
     }
   }
 
@@ -73,7 +73,7 @@ export function AddView() {
       navigate(`/art/${id}`);
     } catch (error) {
       const normalized = describeError(error);
-      toast.error(t(`errors.${normalized.code}`, normalized.message));
+      toast.error(t(`errors.${normalized.localeCode()}`, normalized.message));
     } finally {
       setSaving(false);
     }

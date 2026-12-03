@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 
-/** Splash до гидратации стора и показа окна: фирменный знак и пульс. */
+/** Splash shown until the store is hydrated and the window is revealed. */
 export function SplashScreen() {
   const { t } = useTranslation();
   return (

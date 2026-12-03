@@ -1,23 +1,23 @@
-//! IPC-команды Tauri: тонкий слой между UI и сервисами.
+//! Tauri IPC commands: the thin layer between the UI and the domain.
 //!
-//! Правило слоя: команда не содержит прикладной логики — только валидация
-//! входа, вызов сервиса и преобразование ошибки в [`crate::error::AppError`].
-//! Блокирующая работа (SQLite) выполняется вне главного потока окна.
+//! Layer rule: a command holds no application logic — only input validation,
+//! a service call and mapping failures to [`textdrop_catalog::error::AppError`].
+//! Blocking work (SQLite) never runs on the window thread.
 
 pub mod arts;
 pub mod categories;
 pub mod seed;
 pub mod system;
 
-use crate::error::AppError;
+use textdrop_catalog::error::AppError;
 
-/// Выполнить блокирующую работу вне главного потока.
+/// Run blocking work off the window thread.
 ///
-/// В Tauri v2 **синхронные** команды исполняются на главном потоке окна
-/// (цикл событий окна/WebView). Ожидание мьютекса базы в такой команде
-/// замораживает всё окно: не печатает ввод, не тянется за заголовок.
-/// Поэтому все команды, обращающиеся к SQLite, обёрнуты в `spawn_blocking`:
-/// главный поток лишь ждёт готовый результат в async-задаче.
+/// In Tauri v2 **synchronous** commands execute on the window's main thread
+/// (the window/WebView event loop). Waiting for the database mutex inside such
+/// a command freezes the whole window: no typing, no title-bar dragging.
+/// Every command that touches SQLite is therefore wrapped in `spawn_blocking`:
+/// the main thread only awaits a finished result.
 pub(crate) async fn run_blocking<F, T>(job: F) -> Result<T, AppError>
 where
     F: FnOnce() -> Result<T, AppError> + Send + 'static,
@@ -25,5 +25,5 @@ where
 {
     tauri::async_runtime::spawn_blocking(job)
         .await
-        .map_err(|e| AppError::Internal(format!("блокирующая задача завершилась аварией: {e}")))?
+        .map_err(|e| AppError::Internal(format!("blocking task failed: {e}")))?
 }

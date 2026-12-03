@@ -1,39 +1,46 @@
-//! Команды сидирования: статус для оверлея и запуск/повтор наполнения.
+//! Seeding commands: status for the overlay, and starting/retrying a run.
 
-use std::sync::atomic::Ordering;
-
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
+use textdrop_catalog::db::read;
+use textdrop_catalog::error::AppError;
+use textdrop_catalog::seed;
+use textdrop_catalog::seed::model::{SeedEventDto, SeedState, SeedStatusDto, SeedSummaryDto};
 
 use super::run_blocking;
-use crate::error::AppError;
-use crate::services::db::model::{SeedStatusDto, SeedSummaryDto};
-use crate::services::db::read;
-use crate::services::seed;
 use crate::state::AppState;
 
-/// Фон первого запуска и команда повторной попытки используют один код:
-/// флаг `seed_running` не даст стартовать двум прогонам одновременно.
+/// Forwards core seeding progress to the UI on the `seed` channel.
+struct EventSink(AppHandle);
+
+impl seed::ProgressSink for EventSink {
+    fn emit(&self, event: SeedEventDto) {
+        let phase = event.state;
+        if let Err(error) = self.0.emit("seed", event) {
+            tracing::warn!("cannot emit seed/{phase:?}: {error}");
+        }
+    }
+}
+
+/// The first-run background task and the retry command share this code path.
+/// The seeding slot in [`AppState`] prevents two concurrent runs, and the guard
+/// releases the slot even if the run panics or is cancelled.
 pub async fn run_seed_background(handle: AppHandle) -> Result<SeedSummaryDto, AppError> {
     let state = handle.state::<AppState>();
-    if state.seed_running.swap(true, Ordering::SeqCst) {
-        return Err(AppError::Validation("сидирование уже выполняется".into()));
-    }
-    *state
-        .last_seed_error
-        .lock()
-        .map_err(|_| AppError::Internal("блокировка статуса сида отравлена".into()))? = None;
+    let Some(guard) = state.try_begin_seed() else {
+        return Err(AppError::Validation("seeding is already running".into()));
+    };
+    state.set_last_seed_error(None);
 
     let catalog = state.catalog.clone();
-    let result = seed::seed_once(catalog, Some(handle.clone())).await;
+    let sink = EventSink(handle.clone());
+    let result = seed::seed_once(catalog, &sink).await;
+    drop(guard);
 
-    handle
-        .state::<AppState>()
-        .seed_running
-        .store(false, Ordering::SeqCst);
+    let state = handle.state::<AppState>();
     match result {
         Ok(summary) => {
             tracing::info!(
-                "сидирование завершено: добавлено {}, обновлено {}",
+                "seeding finished: {} added, {} refreshed",
                 summary.inserted,
                 summary.updated
             );
@@ -41,38 +48,32 @@ pub async fn run_seed_background(handle: AppHandle) -> Result<SeedSummaryDto, Ap
         }
         Err(error) => {
             let message = error.to_string();
-            tracing::error!("сидирование не удалось: {message}");
-            if let Ok(mut slot) = handle.state::<AppState>().last_seed_error.lock() {
-                *slot = Some(message);
-            }
+            tracing::error!("seeding failed: {message}");
+            state.set_last_seed_error(Some(message));
             Err(error)
         }
     }
 }
 
-/// Состояние сидирования для UI: оверлей первого запуска и баннер ошибки.
+/// Seeding status for the UI: first-run overlay and error banner.
 #[tauri::command]
 pub async fn seed_status(state: State<'_, AppState>) -> Result<SeedStatusDto, AppError> {
-    let running = state.seed_running.load(Ordering::SeqCst);
-    let last_error = state
-        .last_seed_error
-        .lock()
-        .map_err(|_| AppError::Internal("блокировка статуса сида отравлена".into()))?
-        .clone();
+    let running = state.seed_running();
+    let last_error = state.last_seed_error();
     let catalog = state.catalog.clone();
     let (seeded, seeded_at) = run_blocking(move || catalog.with_conn(read::seed_stats)).await?;
 
-    let state_name = if running {
-        "running"
+    let phase = if running {
+        SeedState::Running
     } else if last_error.is_some() {
-        "error"
+        SeedState::Error
     } else if seeded == 0 {
-        "empty"
+        SeedState::Empty
     } else {
-        "done"
+        SeedState::Done
     };
     Ok(SeedStatusDto {
-        state: state_name.to_string(),
+        state: phase,
         total: seeded,
         seeded,
         last_error,
@@ -80,7 +81,7 @@ pub async fn seed_status(state: State<'_, AppState>) -> Result<SeedStatusDto, Ap
     })
 }
 
-/// Повторная попытка наполнения (кнопка «Повторить» в оверлее и каталоге).
+/// Retry seeding (the "Retry" button in the overlay and the catalog).
 #[tauri::command]
 pub async fn seed_run(app: AppHandle) -> Result<SeedSummaryDto, AppError> {
     run_seed_background(app).await

@@ -11,23 +11,23 @@ import { cn } from '@/lib/utils';
 interface CopyButtonProps {
   art: ArtDto;
   label: string;
-  /** Хук после успешного копирования: инкремент счётчика в базе. */
+  /** Hook after a successful copy: increments the counter in the database. */
   onCopied?: () => void;
   className?: string;
   children: ReactNode;
 }
 
 /**
- * Копирование арта в буфер обмена: в десктопе — через плагин Tauri,
- * в демо-режиме браузера — через navigator.clipboard.
- * Точка входа одна, чтобы счётчик копирований рос одинаково в обоих режимах.
+ * Copy an art to the clipboard: through the Tauri plugin on the desktop, and
+ * through `navigator.clipboard` in the browser demo. One entry point so the
+ * copy counter behaves the same in both modes.
  */
 export function CopyButton({ art, label, onCopied, className, children }: CopyButtonProps) {
   const { t } = useTranslation();
 
   async function copy() {
-    // В буфер уходит игровой payload (строки через пробел): переносы
-    // чат VALORANT съедают, а приложение показывает арт построчно само.
+    // The clipboard receives the game payload (lines joined by spaces): the
+    // VALORANT chat eats line breaks, while the app renders the art per line.
     const payload = toGamePayload(art.content);
     try {
       if (isTauri()) {
@@ -35,12 +35,16 @@ export function CopyButton({ art, label, onCopied, className, children }: CopyBu
       } else {
         await navigator.clipboard.writeText(payload);
       }
-      toast.success(t('art.copied'));
-      onCopied?.();
     } catch (error) {
-      console.error('[TextDrop] буфер обмена недоступен:', error);
-      toast.error(t('errors.INTERNAL'));
+      // A clipboard failure is not an internal application error: it has its
+      // own message, because the usual cause is a denied permission or a
+      // locked clipboard owned by another process.
+      console.error('[TextDrop] clipboard unavailable:', error);
+      toast.error(t('art.copyFailed'));
+      return;
     }
+    toast.success(t('art.copied'));
+    onCopied?.();
   }
 
   return (

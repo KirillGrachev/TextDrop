@@ -42,7 +42,7 @@
     ],
     "copyright": "© Kirill Grachev, 2026",
     "category": "Utility",
-    "shortDescription": "Локальный каталог текстового арта",
-    "longDescription": "TextDrop — локальный каталог текстового (ASCII) арта: поиск, копирование в один клик и собственная коллекция без серверов."
+    "shortDescription": "Local text-art catalog",
+    "longDescription": "TextDrop is a local text-art (ASCII) catalog: search, one-click copy and your own collection, with no server."
   }
 }

@@ -2,6 +2,9 @@
   "app": {
     "title": "TextDrop"
   },
+  "common": {
+    "close": "Close"
+  },
   "nav": {
     "home": "Home",
     "catalog": "Catalog",
@@ -15,6 +18,11 @@
   },
   "splash": {
     "loading": "Loading catalog…"
+  },
+  "crash": {
+    "title": "This screen failed to render",
+    "message": "The rest of the application is still running. Retry, or switch to another screen from the sidebar.",
+    "retry": "Retry"
   },
   "home": {
     "heroLine1": "Text art",
@@ -37,16 +45,22 @@
     "emptyHint": "Once the catalog is seeded, arts will show up here.",
     "retrySeed": "Retry seeding",
     "nsfwShow": "18+ content",
-    "total": "Arts: {{count}}",
+    "range": "Showing {{from}}–{{to}} of {{total}}",
+    "pagination": "Catalog pages",
+    "page": "Page {{page}} of {{pages}}",
+    "prevPage": "Previous page",
+    "nextPage": "Next page",
     "sortAria": "Sorting"
   },
   "card": {
-    "copy": "Copy"
+    "copy": "Copy",
+    "open": "Open {{title}}"
   },
   "art": {
     "back": "Back to catalog",
     "copy": "Copy text",
     "copied": "Copied!",
+    "copyFailed": "Clipboard unavailable: another app may be holding it.",
     "similar": "Similar arts",
     "notFound": "Art not found",
     "author": "Author"
@@ -77,10 +91,15 @@
     "title": "About",
     "version": "Version",
     "language": "Interface language",
+    "theme": "Colour scheme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
+    "animations": "Animations",
     "description": "A local text-art catalog. No servers: the collection lives on your machine.",
     "license": "MIT License",
-    "close": "Close",
     "refresh": "Refresh catalog from the source",
+    "refreshDesktopOnly": "Refreshing from the source needs the desktop app.",
     "refreshResult": "New arts: {{inserted}}, updated: {{updated}}"
   },
   "seed": {

@@ -1,14 +1,15 @@
 import { ApiError } from '@/api/backend';
 
 /**
- * Нормализация произвольной ошибки к коду контракта для тостов и empty-state.
- * Неизвестные ошибки не теряются: код INTERNAL покажет общее сообщение,
- * а текст ошибки попадёт в консоль разработчика.
+ * Normalize any thrown value to a contract code for toasts and empty states.
+ *
+ * Unknown errors are not lost: `localeCode()` falls back to INTERNAL for the
+ * message while the original text stays available for the developer console.
  */
 export function describeError(error: unknown): ApiError {
   const normalized = error instanceof ApiError ? error : ApiError.from(error);
   if (!(error instanceof ApiError)) {
-    console.error('[TextDrop] необработанная ошибка IPC:', error);
+    console.error('[TextDrop] unhandled IPC error:', error);
   }
   return normalized;
 }

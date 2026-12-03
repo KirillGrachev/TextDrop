@@ -1,17 +1,17 @@
-/** Системные команды бэкенда: диагностика IPC и жизненный цикл окна. */
+/** System backend commands: IPC diagnostics and window lifecycle. */
 import { invokeCommand } from '@/api/backend';
 
-/** Проверка живости IPC-канала. */
+/** IPC liveness probe. */
 export async function ping(): Promise<string> {
   return invokeCommand<string>('ping');
 }
 
-/** Версия бинарника для экрана «О программе». */
+/** Binary version for the About screen. */
 export async function appVersion(): Promise<string> {
   return invokeCommand<string>('app_version');
 }
 
-/** Показать главное окно: зовём, когда splash дорисован и store гидратирован. */
+/** Show the main window once the splash is painted and the store is hydrated. */
 export async function showMainWindow(): Promise<void> {
   return invokeCommand<void>('show_main_window');
 }

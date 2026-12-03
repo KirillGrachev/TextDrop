@@ -3,18 +3,33 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Локальный каталог текстового арта: копирование, поиск, добавление своего",
+  "description": "Local text-art catalog: copy, search and add your own",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KirillGrachev/TextDrop.git"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "vite --port 1420 --strictPort",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "test": "vitest",
-    "test:run": "vitest run",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src",
-    "lint:fix": "eslint src --fix",
-    "format": "prettier --write \"src/**/*.{ts,tsx,css,json}\""
+    "lint": "eslint src e2e scripts",
+    "lint:fix": "eslint src e2e scripts --fix",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css,json}\" \"e2e/**/*.ts\" \"scripts/**/*.mjs\" \"*.{ts,json,js}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css,json}\" \"e2e/**/*.ts\" \"scripts/**/*.mjs\" \"*.{ts,json,js}\"",
+    "check:locales": "node scripts/check-locales.mjs",
+    "check:version": "node scripts/check-version.mjs",
+    "check:contracts": "node scripts/check-contracts.mjs",
+    "check:bundle": "node scripts/check-bundle-size.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.11.0",
@@ -33,6 +48,7 @@
     "zustand": "^5.0.13"
   },
   "devDependencies": {
+    "@playwright/test": "^1.56.0",
     "@tailwindcss/vite": "^4.1.14",
     "@tauri-apps/cli": "^2.9.0",
     "@testing-library/dom": "^10.4.1",
@@ -45,6 +61,7 @@
     "@typescript-eslint/eslint-plugin": "^8.60.0",
     "@typescript-eslint/parser": "^8.60.0",
     "@vitejs/plugin-react": "^5.0.4",
+    "@vitest/coverage-v8": "^5.1.0",
     "eslint": "^10.4.1",
     "globals": "^15.14.0",
     "jsdom": "^29.1.1",
@@ -55,7 +72,8 @@
     "vitest": "^5.1.0"
   },
   "overrides": {
-    "minimatch": "^11.0.1"
+    "minimatch": "^11.0.10",
+    "cross-spawn": "^7.1.2"
   },
   "allowScripts": {
     "esbuild@0.28.2": true

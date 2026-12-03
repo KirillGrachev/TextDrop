@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArtCard } from '@/components/ArtCard';
 import { useArtsSearch } from '@/hooks/useCatalog';
 
-/** Главная: hero, поиск (Ctrl+K) и лента «Популярное» из локальной базы. */
+/** Home: hero, search (Ctrl+K) and the "Popular" rail from the local database. */
 export function HomeView() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -15,7 +15,7 @@ export function HomeView() {
 
   const popular = useArtsSearch({ sort: 'popular', limit: 4 });
 
-  // Ctrl+K фокусирует поиск с любого экрана оболочки.
+  // Ctrl+K focuses the search field from anywhere in the shell.
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {

@@ -1,67 +1,71 @@
-//! TextDrop — локальный каталог текстового арта.
+//! TextDrop — a local text-art catalog.
 //!
-//! Крейт собран как библиотека `app_lib` с тонким бинарником (`main.rs`):
-//! вся логика (БД, сидирование, IPC-команды) живёт здесь и доступна тестам.
+//! The application crate owns only what is Tauri-specific: window lifecycle,
+//! IPC commands and the event sink. The domain (SQLite catalog, migrations,
+//! source client and parser) lives in the Tauri-free [`textdrop_catalog`]
+//! crate, which is compiled and tested without a WebView toolchain.
 //!
-//! Слои:
-//! - [`commands`] — тонкие IPC-команды Tauri, только валидация и вызов сервисов;
-//! - [`services`] — прикладная логика: база каталога, сидирование источника;
-//! - [`state`] — разделяемое состояние: база и флаги сидирования;
-//! - [`error`] — единый тип ошибки с кодом для контракта фронтенда.
+//! Layers:
+//! - [`commands`] — thin Tauri IPC commands: validation and service calls only;
+//! - [`state`] — shared state: the catalog handle and the seeding flags;
+//! - [`textdrop_catalog`] — storage and seeding.
 
 pub mod commands;
-pub mod error;
-pub mod services;
 pub mod state;
 
 use tauri::Manager;
+use textdrop_catalog::db;
 
-/// Setup окна: состояние с базой и фоновый первый сид.
+/// Window setup: state with the catalog, then the first background seed.
 ///
-/// Вынесен в отдельную функцию ради явного типа ошибки (`Box<dyn Error>`),
-/// который требует контракт `setup`: в лямбде вывод типа спотыкается о `?`.
+/// A separate function keeps the explicit error type (`Box<dyn Error>`) that
+/// the `setup` contract requires: inside a closure, inference trips over `?`.
 fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let data_dir = app
         .path()
         .app_data_dir()
-        .map_err(|e| format!("каталог данных приложения недоступен: {e}"))?;
+        .map_err(|e| format!("application data directory is unavailable: {e}"))?;
     app.manage(state::AppState::open(&data_dir).map_err(|e| e.to_string())?);
 
-    // Первый запуск: каталог пуст — наполняем с источника в фоне,
-    // UI в это время показывает оверлей по событиям канала `seed`.
+    // First run: the catalog is empty, so fill it from the source in the
+    // background while the UI shows an overlay driven by the `seed` channel.
     let handle = app.handle().clone();
     tauri::async_runtime::spawn(async move {
         let state = handle.state::<state::AppState>();
-        let seeded = state
-            .catalog
-            .with_conn(services::db::read::seed_stats)
-            .map(|(seeded, _)| seeded)
-            .unwrap_or(0);
+        let seeded = match state.catalog.with_conn(db::read::seed_stats) {
+            Ok((seeded, _)) => seeded,
+            Err(error) => {
+                tracing::error!("cannot read seed statistics: {error}");
+                return;
+            }
+        };
         if seeded == 0 {
-            tracing::info!("первый запуск: стартовое сидирование каталога");
+            tracing::info!("first run: seeding the starter catalog");
             if let Err(error) = commands::seed::run_seed_background(handle).await {
-                tracing::error!("первое сидирование не удалось: {error}");
+                tracing::error!("first seeding failed: {error}");
             }
         }
     });
     Ok(())
 }
 
-/// Инициализация трейсинга, сборка окна, состояние и первый сид.
+/// Initialize tracing, build the window, the state and the first seed.
 ///
-/// Фильтр логов по умолчанию `textdrop=debug,info`: наши модули шумные в отладке,
-/// чужие крейты — только с info и выше. Переопределяется переменной `RUST_LOG`.
+/// The default log filter is `textdrop=debug,textdrop_catalog=debug,info`:
+/// our own modules are verbose in debug builds, foreign crates only log at
+/// info and above. `RUST_LOG` overrides it.
 pub fn run() {
     tracing_subscriber::fmt()
         .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("textdrop=debug,info")),
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| {
+                tracing_subscriber::EnvFilter::new("textdrop=debug,textdrop_catalog=debug,info")
+            }),
         )
         .init();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
-        .setup(|app| setup_app(app))
+        .setup(setup_app)
         .invoke_handler(tauri::generate_handler![
             commands::system::ping,
             commands::system::app_version,
@@ -77,5 +81,5 @@ pub fn run() {
             commands::seed::seed_run,
         ])
         .run(tauri::generate_context!())
-        .expect("ошибка запуска TextDrop");
+        .expect("TextDrop failed to start");
 }

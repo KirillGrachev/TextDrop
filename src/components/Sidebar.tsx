@@ -18,7 +18,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/add', key: 'add', icon: Plus },
 ];
 
-/** Боковая навигация экранов + вход в «О программе» внизу колонки. */
+/** Screen navigation plus the About entry at the bottom of the column. */
 export function Sidebar() {
   const { t } = useTranslation();
   const setAboutOpen = useAppStore((state) => state.setAboutOpen);

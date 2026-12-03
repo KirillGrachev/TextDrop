@@ -3,11 +3,11 @@ import type { ButtonHTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 
 interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  /** Подпись для скринридера и тултипа: иконка без текста обязана её иметь. */
+  /** Screen-reader and tooltip label: an icon without text must carry one. */
   label: string;
 }
 
-/** Квадратная кнопка под иконку: прозрачная, с подсветкой при наведении. */
+/** Square icon button: transparent, highlighted on hover. */
 export function IconButton({ label, className, children, ...rest }: IconButtonProps) {
   return (
     <button

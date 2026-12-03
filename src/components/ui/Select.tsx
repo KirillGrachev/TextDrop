@@ -17,9 +17,11 @@ interface SelectProps<T extends string> {
 }
 
 /**
- * Компактный селекты-меню в стиле каталога: нативный <select> не поддаётся
- * стилизации выпадающего списка (скриншот-баг M1), поэтому меню своё,
- * но с клавиатурой (Esc/Enter) и закрытием по клику вне.
+ * Compact catalog-style select.
+ *
+ * A native <select> cannot style its dropdown, so the menu is custom but keeps
+ * keyboard support (Esc closes, Enter/Space activates the focused option) and
+ * closes on an outside click. Options are reachable with Tab like any button.
  */
 export function Select<T extends string>({
   value,

@@ -4,28 +4,57 @@ on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
   schedule:
-    # Понедельник 06:00 UTC: плановый прогон независимо от пушей.
+    # Monday 06:00 UTC: a scheduled run independent of pushes.
     - cron: '0 6 * * 1'
+  workflow_dispatch:
 
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+# `actions: read` is required, not optional. The analyze step calls
+# GET /repos/{owner}/{repo}/actions/runs/{id} for its status report; a
+# permissions block that omits it sets it to `none`, and analyze fails with
+# "Resource not accessible by integration". That is exactly how the scheduled
+# runs on main failed every week from 2026-11-09 to 2026-11-30 (for example
+# https://github.com/KirillGrachev/TextDrop/actions/runs/46477248445).
 permissions:
+  actions: read
   contents: read
   security-events: write
 
 jobs:
   analyze:
-    name: CodeQL (javascript-typescript)
+    name: Analyze ${{ matrix.language }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # TypeScript is analyzed without a build (build-mode none).
+          - language: javascript-typescript
+            build-mode: none
+            queries: security-and-quality
+          # Workflow files are code too: injection through expressions and
+          # over-broad tokens are caught here.
+          - language: actions
+            build-mode: none
+            queries: security-extended
     steps:
-      - uses: actions/checkout@v7
-
-      # TS-фронтенд анализируется без сборки (build-mode: none).
-      # Rust не является языком CodeQL: бэкенд покрыт clippy -D warnings в CI.
-      - uses: github/codeql-action/init@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
-          languages: javascript-typescript
-          build-mode: none
-
-      - uses: github/codeql-action/analyze@v4
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: ${{ matrix.queries }}
+          config-file: ./.github/codeql/codeql-config.yml
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
-          category: /language:javascript-typescript
+          category: '/language:${{ matrix.language }}'
+
+# Rust is not a CodeQL language. The backend is covered by `clippy -D warnings`,
+# the unit/integration tests of the Tauri-free core crate, cargo-audit,
+# cargo-deny and the OSV scanner.

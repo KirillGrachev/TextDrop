@@ -1,6 +1,6 @@
 /**
- * Форматирование счётчиков для карточек: 950 -> «950», 12400 -> «12.4k».
- * Один знак после точки отбрасывается, если это ноль: 12000 -> «12k».
+ * Counter formatting for cards: 950 -> "950", 12400 -> "12.4k".
+ * A trailing zero fraction is dropped: 12000 -> "12k".
  */
 export function formatCount(value: number): string {
   if (!Number.isFinite(value) || value < 0) {

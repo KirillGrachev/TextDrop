@@ -1,15 +1,26 @@
-# Артефакты сборки фронтенда
+# Build artefacts (frontend)
 dist/
 node_modules/
 
-# Артефакты сборки Rust
+# Build artefacts (Rust)
 src-tauri/target/
 
-# Локальные конфигы редакторов и ОС
+# Test and coverage output
+coverage/
+playwright-report/
+test-results/
+.vitest-reports/
+
+# Local editor and OS configuration
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
 
-# Логи разработчика
+# Developer logs
 *.log
+
+# Local environment overrides
+.env
+.env.*
+!.env.example

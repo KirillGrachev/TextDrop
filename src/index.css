@@ -1,8 +1,9 @@
 @import 'tailwindcss';
 
-/* Дизайн-токены TextDrop: светлая палитра концепта (голубой фон, синий акцент).
-   Tailwind 4: токены объявляются в @theme и доступны как утилиты
-   (bg-background, text-muted, border-border и т.д.). */
+/* TextDrop design tokens. Tailwind 4: tokens declared in @theme are available
+   as utilities (bg-background, text-muted, border-border, …). The dark scheme
+   overrides the same custom properties under [data-theme='dark'], which
+   `useTheme` writes on <html>; no utility class changes are needed. */
 @theme {
   --color-background: #eef2f9;
   --color-surface: #f8fafd;
@@ -19,6 +20,19 @@
   --font-art: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', monospace;
 }
 
+[data-theme='dark'] {
+  --color-background: #0d1220;
+  --color-surface: #131a2b;
+  --color-card: #172033;
+  --color-sidebar: #101728;
+  --color-sidebar-active: #1d2942;
+  --color-primary: #6f9bff;
+  --color-primary-soft: #1e2b4d;
+  --color-foreground: #e8edf9;
+  --color-muted: #97a6c6;
+  --color-border: #26324c;
+}
+
 html,
 body,
 #root {
@@ -31,7 +45,7 @@ body {
   color: var(--color-foreground);
 }
 
-/* Арт живёт в <pre>: переносы значимы, перенос строк браузера запрещён. */
+/* Art lives in <pre>: line breaks are significant, browser wrapping is off. */
 .art-pre {
   font-family: var(--font-art);
   white-space: pre;
@@ -39,7 +53,7 @@ body {
   letter-spacing: 0;
 }
 
-/* Тонкие скроллбары в тон палитре (webkit + firefox). */
+/* Thin scrollbars in the palette (webkit + firefox). */
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--color-border) transparent;
@@ -54,4 +68,14 @@ body {
 }
 *::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* The Animations toggle must also stop CSS-driven motion, not only Motion
+   components (which degrade through the root MotionConfig). */
+.disable-animations *,
+.disable-animations *::before,
+.disable-animations *::after {
+  animation-duration: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0s !important;
 }
