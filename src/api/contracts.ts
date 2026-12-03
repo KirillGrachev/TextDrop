@@ -75,6 +75,54 @@ export interface AddArtInput {
   nsfw: boolean;
 }
 
+/** Request to edit a user work. Seeded rows are refused by the backend. */
+export interface UpdateArtInput {
+  title: string;
+  content: string;
+  categoryIds: number[];
+  nsfw: boolean;
+}
+
+/** A category in an export: identity is the slug, not the local id. */
+export interface ExportCategory {
+  slug: string;
+  title: string;
+  kind: CategoryKind;
+  sort: number;
+}
+
+/** A work in an export, identified by `source` or by title and content. */
+export interface ExportArt {
+  source?: string | null;
+  title: string;
+  content: string;
+  author?: string | null;
+  copies: number;
+  sourceCopies: number;
+  favorite: boolean;
+  origin: ArtOrigin;
+  nsfw: boolean;
+  createdAt?: number | null;
+  addedAt: number;
+  categorySlugs: string[];
+}
+
+/** A portable snapshot of the whole collection. */
+export interface CatalogExport {
+  format: string;
+  schema: number;
+  exportedAt: number;
+  categories: ExportCategory[];
+  arts: ExportArt[];
+}
+
+/** Outcome of an import: what landed and what was already there. */
+export interface ImportSummaryDto {
+  artsAdded: number;
+  artsUpdated: number;
+  categoriesAdded: number;
+}
+
 /** Seeding outcome: how many works were added and how many refreshed. */
 export interface SeedSummaryDto {
   inserted: number;
