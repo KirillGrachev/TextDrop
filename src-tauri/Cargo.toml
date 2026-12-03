@@ -1,41 +1,35 @@
+[workspace]
+members = ["catalog"]
+
 [package]
 name = "textdrop"
 version = "0.1.0"
-description = "Локальный каталог текстового арта: копирование, поиск, добавление своего"
+description = "Local text-art catalog: copy, search and add your own"
 authors = ["Kirill Grachev"]
 repository = "https://github.com/KirillGrachev/TextDrop"
+license = "MIT"
 edition = "2021"
-rust-version = "1.82"
+rust-version = "1.89"
 
 [lib]
 name = "app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2.6.2" }
+tauri-build = { version = "2.8" }
 
 [dependencies]
-tauri = { version = "2.11.2" }
-# Копирование арта в буфер обмена из UI: Rust-API плагина,
-# разрешения описаны в capabilities/default.json.
-tauri-plugin-clipboard-manager = "2"
+# The whole domain lives in a Tauri-free crate so it can be compiled and tested
+# without a WebView toolchain (see catalog/Cargo.toml).
+textdrop-catalog = { path = "catalog" }
 
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-thiserror = "1"
+tauri = { version = "2.13" }
+# Copying an art to the clipboard from the UI: the plugin's Rust API.
+# Permissions are declared in capabilities/default.json.
+tauri-plugin-clipboard-manager = "2.5"
+
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
-
-# Локальный каталог арта:SQLite без системных зависимостей.
-# Шифрование at-rest осознанно не подключаем (см. ARCHITECTURE §2):
-# персональных данных в каталоге нет.
-rusqlite = { version = "0.31", features = ["bundled"] }
-
-# Сидирование стартового каталога: разбор страницы источника CSS-селекторами.
-scraper = "0.22"
-# HTTP-клиент сида: rustls вместо OpenSSL (меньше системных зависимостей на Linux).
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "json"] }
 
 [profile.release]
 panic = "abort"
@@ -44,8 +38,8 @@ lto = true
 opt-level = "s"
 strip = true
 
-# Ограничение потребления памяти и места на диске при локальной разработке:
-# проверочные сборки не нуждаются в отладочной информации (машина 1 vCPU / 2 GiB).
+# Limit memory use during local development and CI: check builds do not need
+# debug information (the author's machine is 1 vCPU / 2 GiB).
 [profile.dev]
 debug = 0
 

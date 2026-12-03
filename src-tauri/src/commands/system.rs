@@ -1,31 +1,31 @@
-//! Системные команды: диагностика IPC и жизненный цикл окна.
+//! System commands: IPC diagnostics and window lifecycle.
 
-use crate::error::AppError;
+use textdrop_catalog::error::AppError;
 
-/// Проверка живости IPC-канала (используется тестами контракта и dev-логам).
+/// IPC liveness probe (used by contract tests and dev logs).
 #[tauri::command]
 pub async fn ping() -> String {
     "pong".to_string()
 }
 
-/// Версия бинарника: нужна экрану «О программе» и логам инцидентов.
+/// Binary version: needed by the About screen and incident logs.
 #[tauri::command]
 pub async fn app_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
-/// Показать главное окно после splash-экрана фронтенда.
+/// Show the main window once the frontend splash is done.
 ///
-/// Окно стартует невидимым (`visible: false` в tauri.conf.json), чтобы пользователь
-/// не видел пустую webview-рамку: фронтенд сам зовёт команду, когда splash дорисован
-/// и store гидратирован.
+/// The window starts hidden (`visible: false` in tauri.conf.json) so the user
+/// never sees an empty WebView frame: the frontend calls this command when the
+/// splash is painted and the store is hydrated.
 #[tauri::command]
 pub async fn show_main_window(window: tauri::Window) -> Result<(), AppError> {
     window
         .show()
-        .map_err(|e| AppError::Internal(format!("не удалось показать окно: {e}")))?;
+        .map_err(|e| AppError::Internal(format!("cannot show window: {e}")))?;
     window
         .set_focus()
-        .map_err(|e| AppError::Internal(format!("не удалось фокусировать окно: {e}")))?;
+        .map_err(|e| AppError::Internal(format!("cannot focus window: {e}")))?;
     Ok(())
 }
