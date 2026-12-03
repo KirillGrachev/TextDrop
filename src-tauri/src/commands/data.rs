@@ -51,8 +51,8 @@ pub async fn import_catalog(
                 "file is {size} bytes, over the {MAX_IMPORT_BYTES}-byte import cap"
             )));
         }
-        let bytes =
-            std::fs::read(&file).map_err(|e| AppError::Validation(format!("cannot read {path}: {e}")))?;
+        let bytes = std::fs::read(&file)
+            .map_err(|e| AppError::Validation(format!("cannot read {path}: {e}")))?;
         let export: CatalogExport = serde_json::from_slice(&bytes)
             .map_err(|e| AppError::Validation(format!("not a TextDrop export: {e}")))?;
         let summary = catalog.with_conn(|conn| write::import_catalog(conn, &export))?;
