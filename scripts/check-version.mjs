@@ -55,6 +55,7 @@ function crateVersion(crate) {
 const pairs = [
   ['@tauri-apps/api', 'tauri'],
   ['@tauri-apps/plugin-clipboard-manager', 'tauri-plugin-clipboard-manager'],
+  ['@tauri-apps/plugin-dialog', 'tauri-plugin-dialog'],
 ];
 
 const drifted = [];

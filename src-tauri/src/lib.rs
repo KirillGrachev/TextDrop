@@ -65,6 +65,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(setup_app)
         .invoke_handler(tauri::generate_handler![
             commands::system::ping,
@@ -77,6 +78,12 @@ pub fn run() {
             commands::arts::list_similar,
             commands::arts::report_copy,
             commands::arts::add_art,
+            commands::arts::update_art,
+            commands::arts::delete_art,
+            commands::arts::set_favorite,
+            commands::arts::find_duplicate,
+            commands::data::export_catalog,
+            commands::data::import_catalog,
             commands::seed::seed_status,
             commands::seed::seed_run,
         ])

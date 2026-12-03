@@ -27,6 +27,11 @@ tauri = { version = "2.13" }
 # Copying an art to the clipboard from the UI: the plugin's Rust API.
 # Permissions are declared in capabilities/default.json.
 tauri-plugin-clipboard-manager = "2.5"
+# Save/open dialogs for the collection export and import. The interface never
+# types a path: it asks the platform and passes the result to the command.
+tauri-plugin-dialog = "2.9"
+
+serde_json = "1"
 
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
