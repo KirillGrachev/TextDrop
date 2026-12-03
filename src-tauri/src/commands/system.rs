@@ -1,6 +1,11 @@
 //! System commands: IPC diagnostics and window lifecycle.
 
+use std::sync::atomic::Ordering;
+
+use tauri::State;
 use textdrop_catalog::error::AppError;
+
+use crate::state::AppState;
 
 /// IPC liveness probe (used by contract tests and dev logs).
 #[tauri::command]
@@ -20,7 +25,12 @@ pub async fn app_version() -> String {
 /// never sees an empty WebView frame: the frontend calls this command when the
 /// splash is painted and the store is hydrated.
 #[tauri::command]
-pub async fn show_main_window(window: tauri::Window) -> Result<(), AppError> {
+pub async fn show_main_window(
+    state: State<'_, AppState>,
+    window: tauri::Window,
+) -> Result<(), AppError> {
+    // Tells the reveal fallback that the interface is alive.
+    state.window_shown().store(true, Ordering::Release);
     window
         .show()
         .map_err(|e| AppError::Internal(format!("cannot show window: {e}")))?;
@@ -28,4 +38,15 @@ pub async fn show_main_window(window: tauri::Window) -> Result<(), AppError> {
         .set_focus()
         .map_err(|e| AppError::Internal(format!("cannot focus window: {e}")))?;
     Ok(())
+}
+
+/// Directory holding the daily log files, for the About screen.
+#[tauri::command]
+pub async fn log_directory(app: tauri::AppHandle) -> Result<String, AppError> {
+    use tauri::Manager;
+    let dir = app
+        .path()
+        .app_log_dir()
+        .map_err(|e| AppError::Internal(format!("log directory is unavailable: {e}")))?;
+    Ok(dir.to_string_lossy().to_string())
 }
