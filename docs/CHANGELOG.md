@@ -1,0 +1,113 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- **Browser demo mode.** `npm run dev` runs the real screens against an
+  in-memory catalog with the same commands, filtering, ordering, pagination and
+  error codes as the desktop backend. No Rust toolchain, no WebView, no network.
+- **Light, dark and system colour schemes.** The palette is defined as custom
+  properties with a dark override; `system` follows the OS preference live.
+- **Catalog pagination.** A visible "from–to of total" range with previous/next
+  controls, instead of silently truncating the listing at 48 rows.
+- **Error boundary.** A failing screen shows a retry instead of unmounting the
+  window to a blank frame.
+- **Consistency checkers.** `check:version`, `check:locales`, `check:contracts`
+  and `check:bundle`, all wired into CI.
+- **Tests.** 47 Rust tests in the core crate (including a seed-pipeline
+  integration test), 57 frontend tests in 12 files with coverage thresholds,
+  and a 10-step Playwright flow against the browser demo.
+- **Supply-chain gates.** Dependabot for npm, Cargo and GitHub Actions;
+  CodeQL for TypeScript and workflow files; dependency review; OSV Scanner;
+  cargo-audit and a cargo-deny policy.
+- **Documentation.** Full `docs/` set in the house format, a restored
+  `SECURITY.md`, issue forms and a pull request template.
+
+### Changed
+
+- **The domain moved into a Tauri-free crate.** `textdrop-catalog` holds the
+  SQLite storage, migrations, source client and parser; the application crate
+  keeps only commands, state and plugin wiring. Seed progress is reported
+  through a `ProgressSink` trait instead of importing `tauri::Emitter`.
+- **Hash routing** replaces browser routing: the packaged app is served over
+  Tauri's asset protocol, where a path route has no file behind it.
+- **Catalog filters live in the URL**, so a category chip on an art card changes
+  the listing even when the catalog is already mounted.
+- **Typed error codes** replace string matching. `ApiError.localeCode()` returns
+  a code from the published contract; the interface renders a localized message.
+- **English throughout**: rustdoc and JSDoc comments, error messages, installer
+  metadata, test names and documentation.
+- **TypeScript baseline** raised to ES2022 with `noImplicitOverride`,
+  `noFallthroughCasesInSwitch` and `forceConsistentCasingInFileNames`.
+- **Repository baseline**: `.editorconfig`, `.gitattributes`, `.prettierignore`
+  and `.npmrc` with `engine-strict` (Node.js 22.12+).
+- Every GitHub Action is pinned to a verified commit SHA.
+
+### Fixed
+
+- **Storage.** `busy_timeout` of 5 s plus WAL/`NORMAL` so a second writer no
+  longer races into `SQLITE_BUSY`; `quick_check` on open; a `VACUUM INTO`
+  snapshot before every migration; the N+1 category query in the catalog read
+  path replaced with one bound batch; prepared statements, tag-id memoization
+  and deduplicated category ids on the write path.
+- **Seeding.** Bounded parser caps, one shared HTTP client with connect/total
+  timeouts and streaming byte caps, retries restricted to transient failures,
+  bounded tag pagination, and an RAII guard so a panic cannot leave the app
+  permanently "seeding".
+- **Seed subscription.** One listener for the whole shell, with a cancellation
+  flag: unmounting before `listen` resolved used to leak the listener for the
+  lifetime of the window.
+- **Copy counter.** A successful copy now invalidates the card and the search
+  pages, so the number actually moves.
+- **Age gate.** `parseInt` accepted `"18abc"` as 18; the gate now requires an
+  integer of at least 18, is session-only, and revealing the section no longer
+  needs a second click on the toggle.
+- **Card markup.** `ArtCard` was a button inside a button, which browsers hoist
+  apart; it is now an article with two sibling buttons.
+- **Modal focus.** Focus is trapped, moved on open and restored on close.
+- **Clipboard errors** report a clipboard-specific message instead of
+  `INTERNAL`, and no longer run the success path afterwards.
+- **Malformed route ids** no longer produce an IPC round trip for id `NaN`.
+- **Document language** follows the interface language.
+- **Window reveal** also runs if the splash timer is cleared early, so a
+  frameless window cannot stay invisible.
+
+### Security
+
+- `url` raised to 2.5.9 (RUSTSEC-2026-0592, stack overflow in `Url::origin` on
+  nested `blob:` URLs) and `cookie` to 0.18.3 (RUSTSEC-2026-0594, private cookie
+  nonces repeat after fork).
+- npm overrides for `cross-spawn` (critical, argument injection) and `minimatch`
+  (high, ReDoS). `npm audit` reports zero vulnerabilities at every severity.
+- One time-boxed advisory suppression, documented with evidence in
+  `osv-scanner.toml` and `deny.toml`: `chrono` appears in `Cargo.lock` only as an
+  unactivated optional dependency of `serde_with` and is never compiled.
+- `SECURITY.md` restored, with the threat model and the known limitations.
+
+## [0.1.0] - 2026-11-03
+
+Initial tagged build. Not published as a stable release.
+
+### Added
+
+- Tauri 2 + React 19 + TypeScript + Tailwind 4 scaffold, frameless window with a
+  custom title bar, sidebar, splash and hash-less routing.
+- SQLite catalog with sequential migrations, categories and copy counters.
+- First-run seeding from the public `valoranttextart.com` listing: browse-page
+  parser, WordPress REST tag dictionary, progress overlay.
+- Catalog with search, category chips, ordering and an adults-only toggle;
+  art card with copying and similar work; add form with a live preview and
+  inline category creation.
+- Chat-safe copy payload: lines joined with single spaces while the card renders
+  the art line by line.
+- Russian and English dictionaries, About dialog with a language switch and a
+  manual catalog refresh.
+- CodeQL for the TypeScript frontend and a tag-driven installer workflow.
+
+[Unreleased]: https://github.com/KirillGrachev/TextDrop/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/KirillGrachev/TextDrop/releases/tag/v0.1.0
