@@ -17,7 +17,9 @@ Windows: `TextDrop_X.Y.Z_x64-setup.exe`. The
 Linux: `TextDrop_X.Y.Z_amd64.AppImage` runs without installation,
 `TextDrop_X.Y.Z_amd64.deb` installs through apt.
 
-The binaries are not code-signed; Windows SmartScreen may show a warning.
+Verify the download against `SHA256SUMS-Windows.txt` / `SHA256SUMS-Linux.txt`
+from the same release. The binaries are not code-signed; Windows SmartScreen
+may show a warning.
 
 ## What changed
 
