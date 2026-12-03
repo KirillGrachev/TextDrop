@@ -1,22 +1,28 @@
 /**
- * DTO-контракты Rust-бэкенда.
+ * DTO contracts of the Rust backend.
  *
- * Типы зеркалят serde-структуры (`rename_all = "camelCase"`) из
- * `src-tauri/src/services/db/model.rs`. Любое изменение контракта на бэкенде
- * должно сопровождаться правкой здесь — это единственная точка правды.
+ * These types mirror the serde structures (`rename_all = "camelCase"`) in
+ * `src-tauri/catalog/src/db/model.rs` and `src-tauri/catalog/src/seed/model.rs`.
+ * Those files and this one are the only places the contract exists;
+ * `scripts/check-contracts.mjs` fails the build when they drift.
  */
 
-/** Категория каталога: тег источника (type/region) или пользовательская (custom). */
+/** What a category is: a source art type, a source region tag, or user-made. */
+export type CategoryKind = 'type' | 'region' | 'custom';
+
+/** Catalog ordering. */
+export type SortOrder = 'popular' | 'new';
+
+/** A catalog category: a source tag (type/region) or a user one (custom). */
 export interface CategoryDto {
   id: number;
   slug: string;
   title: string;
-  /** Природа категории: тип арта, регион-тег источника, пользовательская. */
-  kind: 'type' | 'region' | 'custom';
+  kind: CategoryKind;
   sort: number;
 }
 
-/** Работа каталога в полной форме: контент для `<pre>` и категории-чипы. */
+/** A work in full form: content for `<pre>` plus its category chips. */
 export interface ArtDto {
   id: number;
   title: string;
@@ -29,25 +35,24 @@ export interface ArtDto {
   categories: CategoryDto[];
 }
 
-/** Параметры выдачи каталога (контракт команды `search_arts`). */
+/** Catalog query parameters (the `search_arts` command contract). */
 export interface SearchParamsDto {
   query?: string | null;
   categoryId?: number | null;
-  /** Сортировка: `popular` (по копированиям) или `new` (по дате добавления). */
-  sort?: 'popular' | 'new' | null;
-  /** Показывать NSFW-работы: без флага выдача строго безопасная. */
+  sort?: SortOrder | null;
+  /** Include NSFW work. Without the flag the result set is strictly safe. */
   includeNsfw?: boolean | null;
   limit?: number | null;
   offset?: number | null;
 }
 
-/** Страница выдачи: работы + точное общее число совпадений. */
+/** One page of results plus the exact total number of matches. */
 export interface SearchPageDto {
   items: ArtDto[];
   total: number;
 }
 
-/** Запрос добавления пользовательской работы. */
+/** Request to add a user work. */
 export interface AddArtInput {
   title: string;
   content: string;
@@ -55,26 +60,32 @@ export interface AddArtInput {
   nsfw: boolean;
 }
 
-/** Итог сидирования: сколько добавлено и сколько существующих освежено. */
+/** Seeding outcome: how many works were added and how many refreshed. */
 export interface SeedSummaryDto {
   inserted: number;
   updated: number;
   total: number;
 }
 
-/** Состояние сидирования для UI (оверлей первого запуска и повторные попытки). */
+/** Seeding phase as reported to the UI. */
+export type SeedState = 'empty' | 'running' | 'done' | 'error';
+
+/**
+ * Seeding status for the UI (first-run overlay and retry banner).
+ * `lastError` and `seededAt` are omitted by the backend when absent.
+ */
 export interface SeedStatusDto {
-  state: 'empty' | 'running' | 'done' | 'error';
+  state: SeedState;
   total: number;
   seeded: number;
-  lastError: string | null;
-  seededAt: number | null;
+  lastError?: string;
+  seededAt?: number;
 }
 
-/** Фаза live-события канала `seed`. */
+/** Phase of a live `seed` channel event. */
 export type SeedEventState = 'started' | 'progress' | 'finished' | 'error';
 
-/** Событие канала `seed` (serde tag = "state"). */
+/** A live event on the `seed` channel; absent fields are omitted. */
 export interface SeedEventDto {
   state: SeedEventState;
   fetched?: number;
@@ -82,7 +93,7 @@ export interface SeedEventDto {
   message?: string;
 }
 
-/** Стабильные коды ошибок бэкенда (зеркало `AppError::code()`). */
+/** Stable backend error codes (mirrors `AppError::code()` plus the bridge code). */
 export const ERROR_CODES = [
   'DB_ERROR',
   'VALIDATION',
@@ -93,5 +104,8 @@ export const ERROR_CODES = [
   'NOT_RUNNING_IN_DESKTOP',
 ] as const;
 
-/** Код ошибки IPC — элемент {@link ERROR_CODES}. */
+/** An IPC error code — a member of {@link ERROR_CODES}. */
 export type ErrorCode = (typeof ERROR_CODES)[number];
+
+/** Page size the catalog screen asks for; mirrors the backend default. */
+export const PAGE_SIZE = 48;
