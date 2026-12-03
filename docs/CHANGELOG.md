@@ -76,6 +76,12 @@ All notable changes to this project are documented here. The format follows
 - **Document language** follows the interface language.
 - **Window reveal** also runs if the splash timer is cleared early, so a
   frameless window cannot stay invisible.
+- **Scheduled CodeQL runs.** The weekly analysis on `main` had failed every
+  week since 2026-11-09: the workflow's `permissions` block omitted
+  `actions: read`, which sets it to `none`, and the analyze step's status-report
+  call to the workflow-run API died with "Resource not accessible by
+  integration". The permission is now granted and the reason is recorded next
+  to it so it is not dropped again.
 
 ### Security
 
