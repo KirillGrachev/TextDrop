@@ -117,13 +117,14 @@ case-insensitive for Cyrillic too, which plain `LIKE` never was.
 
 ## IPC contract
 
-Twelve commands, all async, all returning `Result<T, AppError>`:
+Nineteen commands, all async, all returning `Result<T, AppError>`:
 
 | Command | Purpose |
 | --- | --- |
 | `ping` | Liveness probe used by the shell |
 | `app_version` | Version reported in About |
 | `show_main_window` | Reveal the frameless window once the shell is ready |
+| `log_directory` | Directory with the daily log files, shown in Settings |
 | `list_categories` | Category dictionary for chips and the add form |
 | `create_category` | Inline custom category creation |
 | `search_arts` | One page: query, category, ordering, NSFW gate, limit, offset |
@@ -131,6 +132,12 @@ Twelve commands, all async, all returning `Result<T, AppError>`:
 | `list_similar` | Work sharing categories, ranked by overlap |
 | `report_copy` | Increment the counter after a successful clipboard write |
 | `add_art` | Store user work, return its id |
+| `update_art` | Edit a work of the user; seeded work is refused |
+| `delete_art` | Delete a work of the user with its category links |
+| `set_favorite` | Mark or unmark a favourite |
+| `find_duplicate` | Id of an existing work with the same text, if any |
+| `export_catalog` | Write the collection to a chosen JSON file |
+| `import_catalog` | Merge a collection document, keeping local counters |
 | `seed_status` | Seeding state, counters and the last error |
 | `seed_run` | Start a run; refuses a second concurrent one |
 
@@ -167,6 +174,20 @@ Rules:
   depend on an SPA fallback that does not exist there.
 - Catalog filters live in the URL, not in component state, so a category chip
   on an art card changes the listing even when the catalog is already mounted.
+  The parameters are `q`, `author`, `cat`, `sort`, `page`, `fav`, `mine` and
+  `nsfw`; a malformed value is ignored rather than sent to the backend.
+- Routes: `/` (home), `/catalog`, `/art/:id`, `/add` (`?edit=<id>` reuses the
+  editor for an existing work), `/settings`. Everything but Home is a lazy
+  chunk, so the first paint carries only the shell and the hero.
+- Ctrl/Cmd+K is handled by the shell. Away from Home it raises a focus request
+  in the store and navigates; the catalog consumes the request when it mounts,
+  because a lazy route has no search field at the moment the key is pressed.
+- Writes go through mutation hooks that invalidate the card and every cached
+  page (`useSetFavorite`, `useUpdateArt`, `useDeleteArt`, `useReportCopy`), so
+  a counter or a favourite never stays stale on another screen.
+- The add form keeps an unsaved draft in `localStorage` under
+  `textdrop-add-draft`; it is cleared on a successful save. Nothing else about
+  the collection leaves the database.
 
 ## Window and capabilities
 
@@ -174,8 +195,10 @@ The window is frameless (`decorations: false`), starts hidden, and is revealed
 by `show_main_window` after the splash. Minimum size 980×680, default 1280×800.
 
 `capabilities/default.json` grants `core:default`, the window controls the
-custom title bar needs, and `clipboard-manager:allow-write-text`. No
-filesystem, shell, HTTP or dialog permission is exposed to JavaScript. The CSP
+custom title bar needs, `clipboard-manager:allow-write-text` and the dialog
+permission the collection transfer needs. No filesystem, shell or HTTP
+permission is exposed to JavaScript: the file itself is chosen by the platform
+dialog and read or written inside Rust. The CSP
 in `tauri.conf.json` allows only `self` for scripts, blocks objects and form
 actions, and permits `ipc:` for the bridge.
 

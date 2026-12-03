@@ -1,31 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
-import { RefreshCw } from 'lucide-react';
-import { useState } from 'react';
+import { Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
+import { useNavigate } from 'react-router-dom';
 
-import { isTauri } from '@/api/backend';
-import { seedRun } from '@/api/seed';
 import { appVersion } from '@/api/system';
 import { Modal } from '@/components/ui/Modal';
-import { Select } from '@/components/ui/Select';
-import { describeError } from '@/lib/errors';
-import { cn } from '@/lib/utils';
-import { useAppStore, type LanguageCode, type ThemeName } from '@/store/useAppStore';
 
-const LANGUAGES: LanguageCode[] = ['ru', 'en'];
-
-/** About: version, language, colour scheme, animations and a catalog refresh. */
+/**
+ * About: what the application is, which build is running and the licence.
+ *
+ * Preferences and the catalog refresh used to be duplicated here and on the
+ * Settings screen; they live in Settings only, and this dialog links to it.
+ */
 export function AboutModal({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
-  const language = useAppStore((state) => state.language);
-  const setLanguage = useAppStore((state) => state.setLanguage);
-  const theme = useAppStore((state) => state.theme);
-  const setTheme = useAppStore((state) => state.setTheme);
-  const animationsEnabled = useAppStore((state) => state.animationsEnabled);
-  const setAnimationsEnabled = useAppStore((state) => state.setAnimationsEnabled);
-
-  const [refreshing, setRefreshing] = useState(false);
+  const navigate = useNavigate();
 
   // The demo backend answers app_version too, so the screen is not blank in a
   // browser; the suffix makes it obvious which build is running.
@@ -53,95 +42,19 @@ export function AboutModal({ onClose }: { onClose: () => void }) {
 
         <p className="text-sm text-muted leading-relaxed">{t('about.description')}</p>
 
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold text-muted">{t('about.language')}</span>
-          <div className="flex gap-1 p-1 rounded-lg bg-background border border-border w-fit">
-            {LANGUAGES.map((code) => (
-              <button
-                key={code}
-                type="button"
-                aria-pressed={language === code}
-                onClick={() => setLanguage(code)}
-                className={cn(
-                  'px-3 h-8 rounded-md text-sm font-bold uppercase transition-colors',
-                  language === code
-                    ? 'bg-primary text-white'
-                    : 'text-muted hover:bg-sidebar-active/70',
-                )}
-              >
-                {code}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <label className="flex flex-col gap-1.5 text-sm font-semibold text-muted">
-          {t('about.theme')}
-          <Select<ThemeName>
-            ariaLabel={t('about.theme')}
-            value={theme}
-            onChange={setTheme}
-            options={[
-              { value: 'light', label: t('about.themeLight') },
-              { value: 'dark', label: t('about.themeDark') },
-              { value: 'system', label: t('about.themeSystem') },
-            ]}
-          />
-        </label>
-
-        <button
-          type="button"
-          role="switch"
-          aria-checked={animationsEnabled}
-          onClick={() => setAnimationsEnabled(!animationsEnabled)}
-          className="flex items-center gap-2 text-sm font-semibold text-muted w-fit"
-        >
-          <span
-            aria-hidden
-            className={cn(
-              'w-10 h-6 rounded-full p-0.5 transition-colors',
-              animationsEnabled ? 'bg-primary' : 'bg-border',
-            )}
-          >
-            <span
-              className={cn(
-                'block w-5 h-5 rounded-full bg-card shadow transition-transform',
-                animationsEnabled && 'translate-x-4',
-              )}
-            />
-          </span>
-          {t('about.animations')}
-        </button>
-
         <div className="text-xs text-muted/80">{t('about.license')} · © Kirill Grachev, 2026</div>
 
         <button
           type="button"
-          disabled={refreshing || !isTauri()}
-          title={isTauri() ? undefined : t('about.refreshDesktopOnly')}
           onClick={() => {
-            setRefreshing(true);
-            seedRun()
-              .then((summary) =>
-                toast.success(
-                  t('about.refreshResult', {
-                    inserted: summary.inserted,
-                    updated: summary.updated,
-                  }),
-                ),
-              )
-              .catch((error: unknown) => {
-                const normalized = describeError(error);
-                toast.error(t(`errors.${normalized.localeCode()}`, normalized.message));
-              })
-              .finally(() => setRefreshing(false));
+            onClose();
+            navigate('/settings');
           }}
           className="h-10 px-4 inline-flex items-center gap-2 rounded-lg bg-background border border-border
-                     text-sm font-semibold text-foreground hover:border-primary/40 transition
-                     disabled:opacity-50 disabled:pointer-events-none w-fit"
+                     text-sm font-semibold text-foreground hover:border-primary/40 transition w-fit"
         >
-          <RefreshCw size={15} className={cn(refreshing && 'animate-spin')} />
-          {t('about.refresh')}
+          <Settings size={15} />
+          {t('about.openSettings')}
         </button>
       </div>
     </Modal>

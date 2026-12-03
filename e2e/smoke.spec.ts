@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 
 /**
  * Smoke flow through the browser demo: shell, search, catalog filters, art
- * card, the age gate, the add form and the colour scheme.
+ * card, the age gate, the add form, favourites, editing and the settings
+ * screen.
  *
  * The suite forces the English dictionary and the light scheme through the
  * persisted store, so assertions do not depend on the host locale or the OS
@@ -24,7 +25,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('the shell renders the sidebar and the popular rail', async ({ page }) => {
-  await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(3);
+  await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(4);
   await expect(page.getByRole('heading', { name: 'Popular' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open Cat' })).toBeVisible();
 });
@@ -111,10 +112,9 @@ test('copying an art increments its counter', async ({ page, context }) => {
 test('the colour scheme switch repaints the shell', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
-  await page.getByRole('button', { name: 'About' }).click();
-  const dialog = page.getByRole('dialog', { name: 'About' });
-  await dialog.getByRole('button', { name: 'Colour scheme' }).click();
-  await dialog
+  await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Colour scheme' }).click();
+  await page
     .getByRole('listbox', { name: 'Colour scheme' })
     .getByRole('button', { name: 'Dark' })
     .click();
@@ -125,9 +125,95 @@ test('the colour scheme switch repaints the shell', async ({ page }) => {
 test('the language switch also updates the document language', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
-  await page.getByRole('button', { name: 'About' }).click();
-  await page.getByRole('dialog', { name: 'About' }).getByRole('button', { name: /^ru$/i }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: /^ru$/i }).click();
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Каталог' })).toBeVisible();
+});
+
+test('About links to the settings screen instead of duplicating it', async ({ page }) => {
+  await page.getByRole('button', { name: 'About' }).click();
+  const dialog = page.getByRole('dialog', { name: 'About' });
+  await expect(dialog.getByRole('button', { name: 'Colour scheme' })).toHaveCount(0);
+
+  await dialog.getByRole('button', { name: 'Open settings' }).click();
+  await expect(page).toHaveURL(/#\/settings$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+});
+
+test('the catalog keeps its filters in the URL across a reload', async ({ page }) => {
+  await page.goto('/#/catalog?cat=5&sort=title');
+  await expect(page.getByTestId('catalog-range')).toHaveText('Showing 1–2 of 2');
+
+  await page.reload();
+  await expect(page.getByTestId('catalog-range')).toHaveText('Showing 1–2 of 2');
+  await expect(page.getByRole('button', { name: 'Korea', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
+
+test('Ctrl+K focuses the hero search on Home', async ({ page }) => {
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(page.getByPlaceholder('Search arts...')).toBeFocused();
+  await expect(page).not.toHaveURL(/#\/catalog/);
+});
+
+test('Ctrl+K from another screen opens the catalog search', async ({ page }) => {
+  await page.getByRole('navigation').getByRole('link', { name: 'Add art' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Add text art' })).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(page).toHaveURL(/#\/catalog$/);
+  await expect(page.getByTestId('catalog-search')).toBeFocused();
+});
+
+test('a favourite survives navigation and filters the catalog', async ({ page }) => {
+  await page.goto('/#/art/1');
+  await page.getByTestId('art-favorite').click();
+  await expect(page.getByTestId('art-favorite')).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('navigation').getByRole('link', { name: 'Catalog' }).click();
+  await page.getByRole('button', { name: 'Favourites', exact: true }).click();
+  await expect(page).toHaveURL(/fav=1/);
+  await expect(page.getByTestId('catalog-range')).toHaveText('Showing 1–1 of 1');
+  await expect(page.getByRole('button', { name: 'Open Cat' })).toBeVisible();
+});
+
+test('a local art can be edited and deleted', async ({ page }) => {
+  await page.getByRole('navigation').getByRole('link', { name: 'Add art' }).click();
+  await page.getByLabel('Title', { exact: true }).fill('Editable');
+  await page.getByPlaceholder('Paste your art here...').fill('▒▒▒');
+  await page.getByRole('button', { name: 'Add to collection' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Editable' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Edit art' })).toBeVisible();
+  await page.getByLabel('Title', { exact: true }).fill('Edited');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Edited' })).toBeVisible();
+
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await expect(page).toHaveURL(/#\/catalog$/);
+  await expect(page.getByRole('button', { name: 'Open Edited' })).toHaveCount(0);
+});
+
+test('the add form points at an existing work with the same text', async ({ page }) => {
+  await page.goto('/#/art/1');
+  const text = await page.getByTestId('art-text').innerText();
+
+  await page.getByRole('navigation').getByRole('link', { name: 'Add art' }).click();
+  await page.getByPlaceholder('Paste your art here...').fill(text);
+  await expect(page.getByTestId('add-duplicate')).toBeVisible();
+  await page.getByRole('button', { name: 'Open it' }).click();
+  await expect(page).toHaveURL(/#\/art\/1$/);
+});
+
+test('the settings screen reports that transfer needs the desktop app', async ({ page }) => {
+  await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Diagnostics' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Export collection' }).click();
+  await expect(page.getByText('Export and import need the desktop app.')).toBeVisible();
 });

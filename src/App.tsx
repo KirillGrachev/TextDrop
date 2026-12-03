@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Route, Routes, useNavigate } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Toaster } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -12,9 +12,6 @@ import { Sidebar } from '@/components/Sidebar';
 import { SplashScreen } from '@/components/SplashScreen';
 import { TitleBar } from '@/components/TitleBar';
 import { AboutModal } from '@/features/about/AboutModal';
-import { AddView } from '@/features/add/AddView';
-import { ArtView } from '@/features/art/ArtView';
-import { CatalogView } from '@/features/catalog/CatalogView';
 import { HomeView } from '@/features/home/HomeView';
 import { useDesktopEnvironment } from '@/hooks/useDesktopEnvironment';
 import { useSeedEvents } from '@/hooks/useSeedStatus';
@@ -26,6 +23,21 @@ import { useAppStore } from '@/store/useAppStore';
 /** Minimum splash duration: long enough to avoid a flash, short enough to feel instant. */
 const SPLASH_MS = 400;
 
+// Screens beyond Home are loaded on demand: the first paint no longer carries
+// the add form, the settings screen and the catalog grid.
+const CatalogView = lazy(() =>
+  import('@/features/catalog/CatalogView').then((module) => ({ default: module.CatalogView })),
+);
+const ArtView = lazy(() =>
+  import('@/features/art/ArtView').then((module) => ({ default: module.ArtView })),
+);
+const AddView = lazy(() =>
+  import('@/features/add/AddView').then((module) => ({ default: module.AddView })),
+);
+const SettingsView = lazy(() =>
+  import('@/features/settings/SettingsView').then((module) => ({ default: module.SettingsView })),
+);
+
 /** Root component: window shell, splash and screen routing. */
 export default function App() {
   useDesktopEnvironment();
@@ -33,6 +45,7 @@ export default function App() {
   // One subscription for the whole shell; screens only read the status.
   useSeedEvents();
   const { t } = useTranslation();
+  const navigate = useNavigate();
 
   const language = useAppStore((state) => state.language);
   const animationsEnabled = useAppStore((state) => state.animationsEnabled);
@@ -56,6 +69,26 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('disable-animations', !animationsEnabled);
   }, [animationsEnabled]);
+
+  // Ctrl/Cmd+K belongs to the shell, not to one screen: it used to work only
+  // while Home was mounted. Away from Home it opens the catalog and asks it to
+  // focus the search field; on Home the hero field handles the shortcut itself.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
+      // Read the route at event time: HashRouter keeps it in the fragment, and
+      // a closure over the rendered location would be stale for the frame
+      // between a navigation and the next render.
+      const current = window.location.hash.replace(/^#/, '').split('?')[0] || '/';
+      if (current === '/') return;
+      event.preventDefault();
+      // The catalog is a lazy route; it focuses the field once it is mounted.
+      useAppStore.getState().requestSearchFocus();
+      navigate('/catalog');
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [navigate]);
 
   // Rust shows the window once the shell is ready, so the user never sees an
   // empty WebView frame. The call is also made if the splash timer is cleared
@@ -103,13 +136,16 @@ export default function App() {
                   message={t('crash.message')}
                   retryLabel={t('crash.retry')}
                 >
-                  <Routes>
-                    <Route path="/" element={<HomeView />} />
-                    <Route path="/catalog" element={<CatalogView />} />
-                    <Route path="/art/:id" element={<ArtView />} />
-                    <Route path="/add" element={<AddView />} />
-                    <Route path="*" element={<HomeView />} />
-                  </Routes>
+                  <Suspense fallback={<div className="p-8 text-sm text-muted">…</div>}>
+                    <Routes>
+                      <Route path="/" element={<HomeView />} />
+                      <Route path="/catalog" element={<CatalogView />} />
+                      <Route path="/art/:id" element={<ArtView />} />
+                      <Route path="/add" element={<AddView />} />
+                      <Route path="/settings" element={<SettingsView />} />
+                      <Route path="*" element={<HomeView />} />
+                    </Routes>
+                  </Suspense>
                 </ErrorBoundary>
               </main>
             </div>

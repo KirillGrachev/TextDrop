@@ -1,4 +1,4 @@
-import { Home, LayoutGrid, Plus, Settings } from 'lucide-react';
+import { Home, Info, LayoutGrid, Plus, Settings } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -7,7 +7,7 @@ import { useAppStore } from '@/store/useAppStore';
 
 interface NavItem {
   to: string;
-  key: 'home' | 'catalog' | 'add';
+  key: 'home' | 'catalog' | 'add' | 'settings';
   icon: typeof Home;
   end?: boolean;
 }
@@ -16,6 +16,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/', key: 'home', icon: Home, end: true },
   { to: '/catalog', key: 'catalog', icon: LayoutGrid },
   { to: '/add', key: 'add', icon: Plus },
+  { to: '/settings', key: 'settings', icon: Settings },
 ];
 
 /** Screen navigation plus the About entry at the bottom of the column. */
@@ -49,7 +50,7 @@ export function Sidebar() {
         onClick={() => setAboutOpen(true)}
         className="mt-auto flex items-center gap-3 h-10 px-3 rounded-lg text-sm font-semibold text-muted hover:bg-sidebar-active/60 hover:text-foreground transition-colors"
       >
-        <Settings size={17} strokeWidth={2.2} />
+        <Info size={17} strokeWidth={2.2} />
         <span>{t('nav.about')}</span>
       </button>
     </nav>

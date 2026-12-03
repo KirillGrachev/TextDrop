@@ -2,6 +2,7 @@
 // rules for tests, and node globals for build/CI scripts.
 import tsParser from '@typescript-eslint/parser';
 import tsPlugin from '@typescript-eslint/eslint-plugin';
+import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 
 export default [
@@ -32,9 +33,18 @@ export default [
     },
     plugins: {
       '@typescript-eslint': tsPlugin,
+      'react-hooks': reactHooks,
     },
     rules: {
       ...tsPlugin.configs.recommended.rules,
+      // Hooks rules catch a stale dependency list, which is how the catalog
+      // used to keep an old filter after navigation.
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'error',
+      // Accessibility is checked by axe in `*.a11y.test.tsx`, not by a lint
+      // plugin: eslint-plugin-jsx-a11y 6.10.2 declares peer eslint <= 9 and
+      // `npm ci` refuses it against ESLint 10. Real axe runs catch more than
+      // the static rules did, and they fail on the rendered DOM.
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },

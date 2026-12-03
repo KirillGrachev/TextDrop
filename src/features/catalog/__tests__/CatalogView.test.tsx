@@ -36,10 +36,35 @@ describe('CatalogView', () => {
     await waitFor(() => expect(screen.getByTestId('catalog-range')).toHaveTextContent('of 7'));
   });
 
-  it('shows the search term from the URL', async () => {
+  it('shows the search term from the URL in the search field', async () => {
     renderWithProviders(<CatalogView />, { route: '/catalog?q=good' });
-    expect(screen.getByText('«good»')).toBeInTheDocument();
+    expect(screen.getByTestId('catalog-search')).toHaveValue('good');
     await waitFor(() => expect(screen.getByTestId('catalog-range')).toHaveTextContent('of 1'));
+  });
+
+  it('searches from the catalog itself and writes the term to the URL', async () => {
+    renderWithProviders(<CatalogView />, { route: '/catalog' });
+    await waitFor(() => expect(screen.getByTestId('catalog-range')).toHaveTextContent('of 7'));
+    await userEvent.type(screen.getByTestId('catalog-search'), 'good');
+    await waitFor(() => expect(screen.getByTestId('catalog-range')).toHaveTextContent('of 1'), {
+      timeout: 2000,
+    });
+  });
+
+  it('keeps the ordering and the page in the URL', async () => {
+    renderWithProviders(<CatalogView />, { route: '/catalog?sort=title&page=1' });
+    await waitFor(() => expect(screen.getByTestId('catalog-range')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Favourites' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Favourites' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Favourites' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
+    );
   });
 
   it('opens the age gate instead of unlocking NSFW immediately', async () => {

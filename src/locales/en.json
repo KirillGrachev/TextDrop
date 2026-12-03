@@ -3,13 +3,15 @@
     "title": "TextDrop"
   },
   "common": {
-    "close": "Close"
+    "close": "Close",
+    "clear": "Clear"
   },
   "nav": {
     "home": "Home",
     "catalog": "Catalog",
     "add": "Add art",
-    "about": "About"
+    "about": "About",
+    "settings": "Settings"
   },
   "window": {
     "minimize": "Minimize",
@@ -50,11 +52,22 @@
     "page": "Page {{page}} of {{pages}}",
     "prevPage": "Previous page",
     "nextPage": "Next page",
-    "sortAria": "Sorting"
+    "sortAria": "Sorting",
+    "searchPlaceholder": "Search title, author or text",
+    "searchAria": "Search the catalog",
+    "sortTitle": "By title",
+    "favoritesOnly": "Favourites",
+    "mineOnly": "My arts",
+    "authorFilter": "Author",
+    "authorPlaceholder": "Filter by author",
+    "resetFilters": "Reset filters"
   },
   "card": {
     "copy": "Copy",
-    "open": "Open {{title}}"
+    "open": "Open {{title}}",
+    "favorite": "Add to favourites",
+    "unfavorite": "Remove from favourites",
+    "copies": "Copies"
   },
   "art": {
     "back": "Back to catalog",
@@ -63,7 +76,16 @@
     "copyFailed": "Clipboard unavailable: another app may be holding it.",
     "similar": "Similar arts",
     "notFound": "Art not found",
-    "author": "Author"
+    "author": "Author",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleteConfirm": "Delete “{{title}}”? This cannot be undone.",
+    "deleted": "Deleted",
+    "updated": "Saved",
+    "textAria": "Text art, {{lines}} lines",
+    "selectHint": "The text can be selected and copied manually.",
+    "favorite": "Add to favourites",
+    "unfavorite": "Remove from favourites"
   },
   "add": {
     "title": "Add text art",
@@ -78,7 +100,16 @@
     "success": "Added to collection",
     "createCategory": "Create",
     "categoryPlaceholder": "New category, e.g. Cats",
-    "previewEmpty": "The preview shows up here once you start typing."
+    "previewEmpty": "The preview shows up here once you start typing.",
+    "editTitle": "Edit art",
+    "save": "Save changes",
+    "titleCount": "{{count}}/{{max}}",
+    "contentCount": "{{count}}/{{max}} characters",
+    "duplicate": "The same text is already in the collection.",
+    "duplicateOpen": "Open it",
+    "chatLength": "The chat payload is {{count}} characters; the game may cut it.",
+    "draftRestored": "Draft restored",
+    "draftClear": "Clear draft"
   },
   "gate": {
     "title": "Age confirmation",
@@ -100,7 +131,8 @@
     "license": "MIT License",
     "refresh": "Refresh catalog from the source",
     "refreshDesktopOnly": "Refreshing from the source needs the desktop app.",
-    "refreshResult": "New arts: {{inserted}}, updated: {{updated}}"
+    "refreshResult": "New arts: {{inserted}}, updated: {{updated}}",
+    "openSettings": "Open settings"
   },
   "seed": {
     "firstRun": "Seeding the catalog…",
@@ -117,5 +149,22 @@
     "SEED_PARSE": "The source layout changed: seeding rejected.",
     "INTERNAL": "Internal application error.",
     "NOT_RUNNING_IN_DESKTOP": "Available in the desktop app only."
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Interface, data and diagnostics.",
+    "interface": "Interface",
+    "data": "Collection",
+    "dataHint": "The catalog lives in a local file. Export it to move it to another machine.",
+    "export": "Export collection",
+    "exported": "Exported works: {{count}}",
+    "import": "Import collection",
+    "imported": "Added: {{added}}, refreshed: {{updated}}",
+    "transferDesktopOnly": "Export and import need the desktop app.",
+    "cancelled": "Cancelled",
+    "diagnostics": "Diagnostics",
+    "logHint": "Daily log files are written here. Attach the newest one to a bug report.",
+    "logUnavailable": "Log directory is unavailable",
+    "refresh": "Refresh catalog from the source"
   }
 }

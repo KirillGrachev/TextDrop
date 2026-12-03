@@ -37,7 +37,7 @@ developer diagnostics and appears in the log.
 
 **The overlay stays up and then reports an error.** The first run needs HTTPS
 access to `valoranttextart.com`. A proxy that intercepts TLS, a captive portal
-or an offline machine produces `SEED_NETWORK`. Retry from About once the
+or an offline machine produces `SEED_NETWORK`. Retry from Settings once the
 network is back; nothing is lost, seeding is an idempotent upsert.
 
 **`SEED_PARSE` after a site redesign.** The parser fails closed on an empty or
@@ -89,7 +89,7 @@ may be required. The copy counter is not incremented on a failure.
 **The 18+ section disappeared after a restart.** By design: the age
 confirmation is session-only.
 
-**The interface is in the wrong language.** About → language. The choice is
+**The interface is in the wrong language.** Settings → language. The choice is
 persisted; the document language follows it.
 
 ## Development
