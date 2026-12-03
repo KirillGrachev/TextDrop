@@ -2,9 +2,9 @@ import { Copy, Heart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
-import { reportCopy } from '@/api/arts';
 import type { ArtDto } from '@/api/contracts';
 import { CopyButton } from '@/components/CopyButton';
+import { useReportCopy } from '@/hooks/useCatalog';
 import { formatCount } from '@/lib/format';
 
 /**
@@ -18,6 +18,7 @@ import { formatCount } from '@/lib/format';
 export function ArtCard({ art }: { art: ArtDto }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const reportCopy = useReportCopy();
 
   return (
     <article
@@ -46,7 +47,7 @@ export function ArtCard({ art }: { art: ArtDto }) {
           <CopyButton
             art={art}
             label={t('card.copy')}
-            onCopied={() => void reportCopy(art.id)}
+            onCopied={() => reportCopy.mutate(art.id)}
             className="opacity-70 group-hover:opacity-100"
           >
             <Copy size={14} />

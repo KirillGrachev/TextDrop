@@ -197,7 +197,9 @@ export function CatalogView() {
         </nav>
       )}
 
-      {gateOpen && <NsfwGateModal onClose={() => setGateOpen(false)} />}
+      {gateOpen && (
+        <NsfwGateModal onClose={() => setGateOpen(false)} onUnlocked={() => setShowNsfw(true)} />
+      )}
     </div>
   );
 }

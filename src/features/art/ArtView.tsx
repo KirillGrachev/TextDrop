@@ -2,10 +2,9 @@ import { ArrowLeft, Copy, Heart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
-import { reportCopy } from '@/api/arts';
 import { ArtCard } from '@/components/ArtCard';
 import { CopyButton } from '@/components/CopyButton';
-import { useArt, useSimilar } from '@/hooks/useCatalog';
+import { useArt, useReportCopy, useSimilar } from '@/hooks/useCatalog';
 import { formatCount } from '@/lib/format';
 
 /** Art card: preview, copying, category chips and similar work. */
@@ -13,6 +12,7 @@ export function ArtView() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const reportCopy = useReportCopy();
   const artId = Number(id);
 
   const art = useArt(artId);
@@ -41,7 +41,7 @@ export function ArtView() {
             <div className="flex items-center gap-3 text-muted text-sm font-semibold">
               <span className="flex items-center gap-1.5">
                 <Heart size={14} className="text-primary/70" />
-                {formatCount(current.copies)}
+                <span data-testid="art-copies">{formatCount(current.copies)}</span>
               </span>
               {current.author && (
                 <span className="text-muted/80">
@@ -53,7 +53,7 @@ export function ArtView() {
             <CopyButton
               art={current}
               label={t('art.copy')}
-              onCopied={() => void reportCopy(current.id)}
+              onCopied={() => reportCopy.mutate(current.id)}
               className="w-full h-11 flex items-center justify-center gap-2 rounded-lg bg-primary text-white
                          hover:bg-primary hover:brightness-110"
             >
@@ -81,7 +81,8 @@ export function ArtView() {
       ) : (
         !art.isLoading && (
           <div className="rounded-xl border border-border bg-card/60 p-6 text-sm text-muted">
-            {t('art.notFound')} <span className="font-mono text-foreground">#{id ?? '—'}</span>
+            <h1 className="text-lg font-extrabold text-foreground">{t('art.notFound')}</h1>
+            <p className="mt-1 font-mono">#{id ?? '—'}</p>
           </div>
         )
       )}

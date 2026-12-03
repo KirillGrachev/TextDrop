@@ -1,12 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { getArt, listSimilar, searchArts } from '@/api/arts';
+import { getArt, listSimilar, reportCopy, searchArts } from '@/api/arts';
 import { listCategories } from '@/api/categories';
 import type { SearchParamsDto } from '@/api/contracts';
 
 /** Catalog query keys: shared so seeding and copying can invalidate them. */
 export const catalogKeys = {
   categories: ['categories'] as const,
+  searchRoot: ['arts'] as const,
   search: (params: SearchParamsDto) => ['arts', params] as const,
   art: (id: number) => ['art', id] as const,
   similar: (id: number) => ['art', id, 'similar'] as const,
@@ -56,4 +57,23 @@ export function useSimilar(id: number, limit = 4) {
 /** Whether a route parameter is a usable database id. */
 export function isValidId(id: number): boolean {
   return Number.isInteger(id) && id > 0;
+}
+
+/**
+ * Report a successful clipboard write and refresh what the user can see.
+ *
+ * The counter lives in the database, so the increment stayed invisible for the
+ * rest of the session: both the card and the catalog rail kept the number they
+ * were mounted with. Invalidating the card and every search page fixes both.
+ */
+export function useReportCopy() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: number) => reportCopy(id),
+    onSuccess: (_result, id) => {
+      void queryClient.invalidateQueries({ queryKey: catalogKeys.art(id) });
+      void queryClient.invalidateQueries({ queryKey: catalogKeys.searchRoot });
+    },
+  });
 }
