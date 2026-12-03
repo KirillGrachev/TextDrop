@@ -48,11 +48,11 @@ lockfile is refreshed, and commit it.
    ends with the commit link that produced it.
 4. Run the manual window checklist in [TESTING.md](TESTING.md) on Windows and
    Linux, and record the result.
-5. Tag and push:
+5. Tag and push an annotated tag on the merged commit:
 
    ```bash
-   git tag v0.1.0
-   git push origin v0.1.0
+   git tag -a v0.2.0 -m "v0.2.0"
+   git push origin v0.2.0
    ```
 
 6. The `Release` workflow verifies the tag against `package.json`, then builds
@@ -125,9 +125,11 @@ sha256sum -c SHA256SUMS-Linux.txt --ignore-missing
 
 There is no SBOM asset yet. Generating one would mean fetching a generator at
 release time, and an unpinned `npx` download is exactly the kind of dependency
-this repository is trying to avoid; add it only with a pinned version. If you add a certificate, keep it in the platform secret store and
-pass it through repository secrets — never commit a `.pfx`, a key or a
-provisioning profile.
+this repository is trying to avoid; add it only with a pinned version.
+
+If you add a certificate, keep it in the platform secret store and pass it
+through repository secrets — never commit a `.pfx`, a key or a provisioning
+profile.
 
 ## Rollback
 
@@ -140,6 +142,22 @@ There is no in-place downgrade for the database. To roll a user back:
 An older build refuses a newer schema with `DB_ERROR` rather than misreading
 it, so step 2 is mandatory when a migration was applied.
 
-To withdraw a release: unpublish it on GitHub (the tag stays), and add a note to
-`CHANGELOG.md` explaining which version replaces it. Do not delete and re-push
-a tag that other people may have fetched — cut a new patch version instead.
+To withdraw a published release: unpublish it on GitHub (the tag stays), and
+add a note to `CHANGELOG.md` explaining which version replaces it. A published
+tag is never deleted and re-pushed: someone has already fetched it, and the
+checksums they verified belong to those bytes. Cut a new patch version instead.
+
+A tag whose release is still a **draft** may be moved. Nothing was published, so
+there is no download anyone could have verified against the old commit. Delete
+the tag on both sides, tag the fixed commit and push again:
+
+```bash
+git tag -d v0.2.0
+git push origin :refs/tags/v0.2.0
+git tag -a v0.2.0 -m "v0.2.0"
+git push origin v0.2.0
+```
+
+Say why in the pull request that fixed the build, so the moved tag is
+explainable from the history alone. A draft whose installers were never built
+is not a release yet; a version number is only spent once it is published.
