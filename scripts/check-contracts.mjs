@@ -72,7 +72,11 @@ function normalizeTs(type) {
  */
 function rustStructs() {
   const structs = new Map();
-  const pattern = /((?:#\[[^\n]*\]\s*)+)pub struct (\w+)\s*\{([\s\S]*?)\n\}/g;
+  // The attribute body excludes `]` so each `#[...]` has exactly one match.
+  // With `[^\n]*` the inner class could also swallow `]#[`, and the nested
+  // quantifiers backtracked exponentially on a run of attributes (CodeQL
+  // js/polynomial-redos, high). Serde attributes never contain a nested `]`.
+  const pattern = /((?:#\[[^\]\n]*\]\s*)+)pub struct (\w+)\s*\{([\s\S]*?)\n\}/g;
   for (const match of rust.matchAll(pattern)) {
     const [, attributes, name, body] = match;
     if (!/Serialize|Deserialize/.test(attributes)) continue;
