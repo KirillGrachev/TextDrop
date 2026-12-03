@@ -41,7 +41,9 @@ export function ArtView() {
             <div className="flex items-center gap-3 text-muted text-sm font-semibold">
               <span className="flex items-center gap-1.5">
                 <Heart size={14} className="text-primary/70" />
-                <span data-testid="art-copies">{formatCount(current.copies)}</span>
+                <span data-testid="art-copies">
+                  {formatCount(current.copies + current.sourceCopies)}
+                </span>
               </span>
               {current.author && (
                 <span className="text-muted/80">

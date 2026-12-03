@@ -57,17 +57,39 @@ shell-specific — window lifecycle, IPC and the event sink.
   OS-level power loss can drop the last few commits. The catalog is not a
   ledger, and `FULL` would fsync every copy-counter bump.
 - **Migrations are versioned and snapshotted.** `schema_version` records the
-  applied version. Before touching an existing file the code runs
-  `PRAGMA quick_check` and writes a consistent copy with `VACUUM INTO` to
-  `textdrop.db.pre-v{from}`. A database newer than the build is refused rather
-  than misread.
+  applied version. `PRAGMA quick_check` runs on **every** open of an existing
+  file, not only before a migration: a corrupt database at the current version
+  used to surface as an unrelated query failure. Before a migration a
+  consistent copy is written with `VACUUM INTO` to `textdrop.db.pre-v{from}`.
+  A database newer than the build is refused rather than misread.
+- **Local state and source state are separate columns.** `copies` counts the
+  copies made in this installation, `source_copies` carries the number
+  published by the source, and `favorite` is the user's mark. A refresh
+  updates only the source-owned columns; popularity ordering uses the sum.
 - **Every value is a bound parameter.** The only interpolated SQL fragments
   are compile-time constants and generated `?` placeholder lists.
 
-Schema v1 has four tables: `schema_version`, `categories`
+Four tables: `schema_version`, `categories`
 (`kind IN ('type','region','custom')`), `arts`
 (`origin IN ('seed','local')`, unique `source` for seeded rows) and the
 `art_categories` link table with cascading deletes.
+
+| Version | What it adds |
+| --- | --- |
+| v1 | The four tables, the title/added indexes |
+| v2 | `source_copies`, `favorite`, the folded keys `search_text` / `title_key` / `author_key`, and indexes for popularity, title, author, origin and favourites |
+
+The v2 backfill runs in Rust, not SQL: SQLite `lower()` is ASCII-only, so the
+keys are computed with Unicode lowering (`model::text_key`, which also folds
+`ё` to `е`). The mixed counter of a seeded row moves to `source_copies`.
+
+### Search
+
+`LIKE` over `search_text` — one bound parameter covering title, author and
+body, folded on both sides by `text_key`. FTS5 `unicode61` is still not used:
+it does not tokenize the Korean titles of the source, and a substring search
+is what the interface promises. The folded keys make the search
+case-insensitive for Cyrillic too, which plain `LIKE` never was.
 
 ### Seeding rules
 
@@ -84,7 +106,11 @@ Schema v1 has four tables: `schema_version`, `categories`
 - The parser caps content, titles and card count, so a malformed or hostile
   page cannot exhaust memory.
 - Seeding is an idempotent upsert by `source` and never touches rows with
-  `origin = 'local'`.
+  `origin = 'local'`, nor the local `copies` / `favorite` of a seeded row.
+- Work the source no longer publishes is withdrawn in the same transaction,
+  and source categories left without work are pruned. Custom categories and
+  user work are never removed. The parser fails closed on an empty page, so a
+  partial fetch cannot be mistaken for "the source deleted everything".
 - Progress is reported through the `ProgressSink` trait. The application crate
   implements it with `AppHandle::emit` on the `seed` channel; tests use a
   recording sink. The core crate therefore never imports Tauri.

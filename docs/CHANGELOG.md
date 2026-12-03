@@ -6,6 +6,34 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Search covers the author** and folds Unicode case: `кот` now finds `Кот`,
+  `ежик` finds `Ёжик`. The folding lives in Rust (`text_key`) and is stored in
+  `search_text` / `title_key` / `author_key`, because SQLite `LIKE` and
+  `lower()` handle ASCII only.
+- **Filters by origin, author and favourites**, and alphabetical ordering by
+  the folded title (`sort: 'title'`).
+- **Favourites** are stored per work (`favorite`) and survive every refresh.
+- Schema v2 with indexes for popularity, title, author, origin and favourites.
+
+### Fixed
+
+- **A refresh no longer destroys local statistics.** `copies` (copies made
+  here) and `source_copies` (the published number) are separate columns; the
+  upsert updates only the latter. Popularity ordering uses the sum.
+- **Work withdrawn by the source is removed** locally, and source categories
+  left without work are pruned. User work and custom categories are untouched.
+- **`quick_check` runs on every open**, not only before a migration, so a
+  corrupt file is reported as such instead of failing a random query later.
+- **One title limit**: the parser and the Add form both cap at 120 characters.
+
+### Tests
+
+- Rust core: 56 unit tests plus the seed-pipeline integration test, including
+  the v1→v2 backfill, the counter split, stale withdrawal, Unicode search and
+  a 10 000-row responsiveness budget.
+
 ## [0.2.0] - 2026-12-03
 
 ### Added

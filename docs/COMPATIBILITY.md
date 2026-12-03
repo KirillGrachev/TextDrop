@@ -37,8 +37,11 @@ than by the host distribution.
 
 ## Data compatibility
 
-- Schema version 1. A database written by a newer build is refused with
-  `DB_ERROR` rather than misread.
+- Schema version 2. A database written by a newer build is refused with
+  `DB_ERROR` rather than misread. A v1 file is migrated on first open: the
+  folded search keys are backfilled and the copy counter of a seeded row moves
+  to `source_copies`, so local statistics start from zero instead of being
+  overwritten by the next refresh.
 - Before a migration the existing file is copied with `VACUUM INTO` to
   `textdrop.db.pre-v{from}` in the same directory, so a failed upgrade can be
   rolled back by hand.

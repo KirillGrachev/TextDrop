@@ -41,7 +41,7 @@ export function ArtCard({ art }: { art: ArtDto }) {
       <div className="mt-2.5 flex items-center gap-3 text-muted">
         <span className="flex items-center gap-1.5 text-[12px] font-semibold">
           <Heart size={13} className="text-primary/70" />
-          {formatCount(art.copies)}
+          {formatCount(art.copies + art.sourceCopies)}
         </span>
         <span className="ml-auto">
           <CopyButton

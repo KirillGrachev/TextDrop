@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { SearchParamsDto } from '@/api/contracts';
-import { demoInvoke, resetDemoCatalog, slugify, trimArtContent } from '@/api/demo/demoBackend';
+import {
+  demoInvoke,
+  resetDemoCatalog,
+  slugify,
+  textKey,
+  trimArtContent,
+} from '@/api/demo/demoBackend';
 import type { ArtDto, CategoryDto, SearchPageDto, SeedStatusDto } from '@/api/contracts';
 
 const search = (params: SearchParamsDto) => demoInvoke<SearchPageDto>('search_arts', { params });
@@ -25,6 +31,55 @@ describe('demo catalog parity with the Rust storage layer', () => {
     expect(search({ query: 'GOOD GAME' }).total).toBe(1);
     expect(search({ query: 'o.o' }).total).toBe(1);
     expect(search({ query: '   ' }).total).toBe(7);
+  });
+
+  it('folds Unicode case and yo exactly like the Rust key', () => {
+    expect(textKey('Кот')).toBe('кот');
+    expect(textKey('ЁЖИК')).toBe('ежик');
+    expect(textKey('KOREA')).toBe('korea');
+  });
+
+  it('finds a work by a case-folded substring of the author', () => {
+    const seeded = search({}).items;
+    const withAuthor = seeded.find((art) => art.author);
+    expect(withAuthor).toBeDefined();
+    const author = withAuthor!.author!;
+    expect(search({ query: author.toUpperCase() }).total).toBeGreaterThan(0);
+    expect(search({ author: author.toUpperCase() }).items.map((art) => art.author)).toContain(
+      author,
+    );
+    expect(search({ author: 'nobody-here' }).total).toBe(0);
+  });
+
+  it('orders by the folded title for "title"', () => {
+    const titles = search({ sort: 'title', includeNsfw: true }).items.map((art) =>
+      art.title.toLowerCase(),
+    );
+    expect(titles).toEqual([...titles].sort());
+  });
+
+  it('narrows the page by origin and by the favourite mark', () => {
+    expect(search({ origin: 'local' }).total).toBe(0);
+    expect(search({ origin: 'seed' }).total).toBe(7);
+    expect(search({ favorite: true }).total).toBe(0);
+
+    const id = demoInvoke<number>('add_art', {
+      input: { title: 'Mine', content: '^_^', categoryIds: [], nsfw: false },
+    });
+    const mine = demoInvoke<ArtDto>('get_art', { id });
+    expect(mine.origin).toBe('local');
+    expect(mine.sourceCopies).toBe(0);
+    expect(search({ origin: 'local' }).items.map((art) => art.title)).toEqual(['Mine']);
+  });
+
+  it('keeps the published counter apart from the local one', () => {
+    const first = search({}).items[0];
+    expect(first.copies).toBe(0);
+    expect(first.sourceCopies).toBeGreaterThan(0);
+    demoInvoke('report_copy', { id: first.id });
+    const after = demoInvoke<ArtDto>('get_art', { id: first.id });
+    expect(after.copies).toBe(1);
+    expect(after.sourceCopies).toBe(first.sourceCopies);
   });
 
   it('paginates without overlap and clamps the limit', () => {

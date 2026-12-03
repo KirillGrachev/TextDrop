@@ -1,9 +1,10 @@
 //! Catalog reads: categories, search, a single work, similar work.
 //!
-//! Search in v1 is `LIKE` over title and content: the catalog is measured in
-//! hundreds of rows, and FTS5 `unicode61` does not tokenize the Korean titles
-//! of the source anyway (rationale in docs/ARCHITECTURE.md). `LIKE` is
-//! case-insensitive for ASCII only, which matches what the source contains.
+//! Search is `LIKE` over a case-folded key that covers title, author and
+//! content. The folding happens in Rust (`model::text_key`) because SQLite
+//! `LIKE` and `lower()` handle ASCII only: a Russian title was previously
+//! invisible to a lower-case query. FTS5 `unicode61` is still not used — it
+//! does not tokenize the Korean titles of the source (docs/ARCHITECTURE.md).
 //!
 //! Every page is fetched in a fixed number of statements — one count, one row
 //! query, one category query — regardless of page size. The previous
@@ -18,7 +19,8 @@ use super::model::{ArtDto, CategoryDto, SearchPageDto, SearchParamsDto, SortOrde
 use crate::error::AppError;
 
 /// Columns of `arts` in the order [`row_to_art`] reads them.
-const ART_COLUMNS: &str = "id, title, content, author, copies, nsfw, created_at, added_at";
+const ART_COLUMNS: &str =
+    "id, title, content, author, copies, source_copies, favorite, origin, nsfw, created_at, added_at";
 
 /// Default page size when the caller does not ask for one.
 const DEFAULT_LIMIT: i64 = 48;
@@ -53,10 +55,31 @@ pub fn search(conn: &Connection, params: &SearchParamsDto) -> Result<SearchPageD
         .map(str::trim)
         .filter(|q| !q.is_empty())
     {
-        where_sql.push_str(" AND (title LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\')");
-        let pattern = format!("%{}%", escape_like(query));
-        args.push(Box::new(pattern.clone()));
-        args.push(Box::new(pattern));
+        // One bound parameter: the key already contains title, author and body.
+        where_sql.push_str(" AND search_text LIKE ? ESCAPE '\\'");
+        args.push(Box::new(format!(
+            "%{}%",
+            escape_like(&super::model::text_key(query))
+        )));
+    }
+    if let Some(author) = params
+        .author
+        .as_deref()
+        .map(str::trim)
+        .filter(|a| !a.is_empty())
+    {
+        where_sql.push_str(" AND author_key LIKE ? ESCAPE '\\'");
+        args.push(Box::new(format!(
+            "%{}%",
+            escape_like(&super::model::text_key(author))
+        )));
+    }
+    if let Some(origin) = params.origin {
+        where_sql.push_str(" AND origin = ?");
+        args.push(Box::new(origin.as_str().to_string()));
+    }
+    if params.favorite.unwrap_or(false) {
+        where_sql.push_str(" AND favorite = 1");
     }
     if let Some(category_id) = params.category_id {
         where_sql.push_str(
@@ -68,7 +91,8 @@ pub fn search(conn: &Connection, params: &SearchParamsDto) -> Result<SearchPageD
 
     let order = match params.sort.unwrap_or_default() {
         SortOrder::New => "ORDER BY added_at DESC, id DESC",
-        SortOrder::Popular => "ORDER BY copies DESC, added_at DESC, id DESC",
+        SortOrder::Popular => "ORDER BY (copies + source_copies) DESC, added_at DESC, id DESC",
+        SortOrder::Title => "ORDER BY title_key ASC, id ASC",
     };
 
     let limit = params.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
@@ -124,7 +148,7 @@ pub fn similar(conn: &Connection, id: i64, limit: i64) -> Result<Vec<ArtDto>, Ap
              WHERE a.id != ?1
                AND ac.category_id IN (SELECT category_id FROM art_categories WHERE art_id = ?1)
              GROUP BY a.id
-             ORDER BY overlap DESC, a.copies DESC, a.id DESC
+             ORDER BY overlap DESC, (a.copies + a.source_copies) DESC, a.id DESC
              LIMIT ?2",
         )
         .map_err(|e| AppError::Db(format!("prepare similar: {e}")))?;
@@ -277,9 +301,12 @@ fn row_to_art(row: &rusqlite::Row<'_>) -> rusqlite::Result<ArtDto> {
         content: row.get(2)?,
         author: row.get(3)?,
         copies: row.get(4)?,
-        nsfw: row.get::<_, i64>(5)? != 0,
-        created_at: row.get(6)?,
-        added_at: row.get(7)?,
+        source_copies: row.get(5)?,
+        favorite: row.get::<_, i64>(6)? != 0,
+        origin: row.get(7)?,
+        nsfw: row.get::<_, i64>(8)? != 0,
+        created_at: row.get(9)?,
+        added_at: row.get(10)?,
         categories: Vec::new(),
     })
 }
