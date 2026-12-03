@@ -48,6 +48,9 @@ export default function App() {
     if (i18n.language !== language) {
       void i18n.changeLanguage(language);
     }
+    // index.html ships lang="ru"; without this a screen reader announces the
+    // English interface with Russian pronunciation rules.
+    document.documentElement.lang = language;
   }, [language]);
 
   useEffect(() => {

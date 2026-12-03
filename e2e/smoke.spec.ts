@@ -121,3 +121,13 @@ test('the colour scheme switch repaints the shell', async ({ page }) => {
 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
+
+test('the language switch also updates the document language', async ({ page }) => {
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+  await page.getByRole('button', { name: 'About' }).click();
+  await page.getByRole('dialog', { name: 'About' }).getByRole('button', { name: /^ru$/i }).click();
+
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Каталог' })).toBeVisible();
+});
