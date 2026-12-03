@@ -71,6 +71,10 @@ dialog and binary disagree is worse than a failed run.
 | `TextDrop_X.Y.Z_x64_en-US.msi` | MSI payload for managed deployment |
 | `TextDrop_X.Y.Z_amd64.AppImage` | Portable Linux build |
 | `TextDrop_X.Y.Z_amd64.deb` | Debian/Ubuntu package |
+| `SHA256SUMS-Windows.txt` | SHA-256 of the Windows bundles, written by the same run |
+| `SHA256SUMS-Linux.txt` | SHA-256 of the Linux bundles, written by the same run |
+
+The release is named after the tag (`vX.Y.Z`), matching PhoneBook and LAPS.
 
 The same files are also uploaded as run artifacts (`installers-<os>`), so the
 run page always shows what was built even when the assets went into a draft.
@@ -90,9 +94,19 @@ Developer identity on this project.
 - Linux packages are unsigned as well; verify the artifact against the run that
   produced it.
 
-Until signing exists, the integrity story is: the tag, the CI run log and the
-release assets are all produced by the same public workflow from a pinned
-toolchain. If you add a certificate, keep it in the platform secret store and
+Until signing exists, the integrity story is: the tag, the CI run log, the
+release assets and their checksums are all produced by the same public workflow
+from a pinned toolchain. The `Checksums` step hashes the bundles it just built
+and uploads `SHA256SUMS-<OS>.txt` to the release, so a downloader can verify the
+file without trusting the transport:
+
+```bash
+sha256sum -c SHA256SUMS-Linux.txt --ignore-missing
+```
+
+There is no SBOM asset yet. Generating one would mean fetching a generator at
+release time, and an unpinned `npx` download is exactly the kind of dependency
+this repository is trying to avoid; add it only with a pinned version. If you add a certificate, keep it in the platform secret store and
 pass it through repository secrets — never commit a `.pfx`, a key or a
 provisioning profile.
 

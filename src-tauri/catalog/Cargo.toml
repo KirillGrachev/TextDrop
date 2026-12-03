@@ -1,6 +1,6 @@
 [package]
 name = "textdrop-catalog"
-version = "0.1.0"
+version = "0.2.0"
 description = "Tauri-free TextDrop core: SQLite catalog, migrations and source parser"
 authors = ["Kirill Grachev"]
 repository = "https://github.com/KirillGrachev/TextDrop"
