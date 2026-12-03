@@ -5,9 +5,9 @@ import { isTauri } from '@/api/backend';
 import { IconButton } from '@/components/ui/IconButton';
 
 /**
- * Кастомный титул-бар: окно живёт без системных декораций
- * (`decorations: false`), поэтому перетаскивание и кнопки управления — наши.
- * В браузере (демо-режим) кнопки скрыты: управлять нечем.
+ * Custom title bar: the window has no system decorations
+ * (`decorations: false`), so dragging and the window buttons are ours.
+ * In the browser demo the buttons are hidden — there is no window to control.
  */
 export function TitleBar({ title }: { title: string }) {
   const { t } = useTranslation();
@@ -29,11 +29,7 @@ export function TitleBar({ title }: { title: string }) {
       data-tauri-drag-region
       className="flex h-11 shrink-0 items-center gap-2 px-3 bg-sidebar border-b border-border/60"
     >
-      <div
-        data-tauri-drag-region
-        className="flex items-center gap-2 min-w-0"
-        aria-hidden={false}
-      >
+      <div data-tauri-drag-region className="flex items-center gap-2 min-w-0" aria-hidden={false}>
         <span className="grid place-items-center w-6 h-6 rounded-md bg-primary text-white shrink-0">
           <FileGlyph />
         </span>
@@ -44,16 +40,10 @@ export function TitleBar({ title }: { title: string }) {
 
       {desktop && (
         <div className="ml-auto flex items-center gap-1">
-          <IconButton
-            label={t('window.minimize')}
-            onClick={() => void act('minimize')}
-          >
+          <IconButton label={t('window.minimize')} onClick={() => void act('minimize')}>
             <Minus size={15} />
           </IconButton>
-          <IconButton
-            label={t('window.maximize')}
-            onClick={() => void act('toggleMaximize')}
-          >
+          <IconButton label={t('window.maximize')} onClick={() => void act('toggleMaximize')}>
             <Square size={13} />
           </IconButton>
           <IconButton label={t('window.close')} onClick={() => void act('close')}>
@@ -65,7 +55,7 @@ export function TitleBar({ title }: { title: string }) {
   );
 }
 
-/** Мини-глиф логотипа: лист с текстом арта (заменится фирменным знаком автора). */
+/** Minimal logo glyph: a sheet of text art. */
 function FileGlyph() {
   return (
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden>

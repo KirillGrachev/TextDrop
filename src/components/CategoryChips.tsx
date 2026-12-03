@@ -9,7 +9,7 @@ interface CategoryChipsProps {
   onSelect: (id: number | null) => void;
 }
 
-/** Ряд чипов-фильтров: «Все» + категории источника. */
+/** Row of filter chips: "All" plus the catalog categories. */
 export function CategoryChips({ categories, activeId, onSelect }: CategoryChipsProps) {
   const { t } = useTranslation();
   return (

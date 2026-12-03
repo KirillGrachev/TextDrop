@@ -2,14 +2,15 @@ import { Loader2, RefreshCw, WifiOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
-import { describeError } from '@/lib/errors';
 import { seedRun } from '@/api/seed';
 import { useSeedStatus } from '@/hooks/useSeedStatus';
+import { describeError } from '@/lib/errors';
 
 /**
- * Полноэкранный оверлей только для ПЕРВОГО сидирования (каталог пуст).
- * Фоновые прогоны не блокируют работу: поиск идёт по локальной базе,
- * а ошибка повторного сида показывается баннером в каталоге.
+ * Full-screen overlay for the FIRST seeding run only (empty catalog).
+ *
+ * Background runs never block the UI: search works against the local database,
+ * and a failed repeat run is reported as a banner in the catalog.
  */
 export function FirstRunOverlay() {
   const { t } = useTranslation();
@@ -52,14 +53,17 @@ export function FirstRunOverlay() {
   return null;
 }
 
-/** Кнопка повторного сида: общая для оверлея и баннера каталога. */
+/** Retry button shared by the overlay and the catalog banner. */
 export function RetryButton() {
   const { t } = useTranslation();
   return (
     <button
       type="button"
       onClick={() => {
-        seedRun().catch((error) => toast.error(describeError(error).message));
+        seedRun().catch((error: unknown) => {
+          const normalized = describeError(error);
+          toast.error(t(`errors.${normalized.localeCode()}`, normalized.message));
+        });
       }}
       className="mt-4 h-10 px-5 inline-flex items-center gap-2 rounded-lg bg-primary text-white text-sm font-bold
                  hover:brightness-110 transition"
