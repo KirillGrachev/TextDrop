@@ -6,21 +6,32 @@ import { useTranslation } from 'react-i18next';
 
 import { isTauri } from '@/api/backend';
 import { showMainWindow } from '@/api/system';
-import { SplashScreen } from '@/components/SplashScreen';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { FirstRunOverlay } from '@/components/FirstRunOverlay';
 import { Sidebar } from '@/components/Sidebar';
+import { SplashScreen } from '@/components/SplashScreen';
 import { TitleBar } from '@/components/TitleBar';
-import { AddView } from '@/features/add/AddView';
 import { AboutModal } from '@/features/about/AboutModal';
+import { AddView } from '@/features/add/AddView';
 import { ArtView } from '@/features/art/ArtView';
 import { CatalogView } from '@/features/catalog/CatalogView';
 import { HomeView } from '@/features/home/HomeView';
-import { FirstRunOverlay } from '@/components/FirstRunOverlay';
 import { useDesktopEnvironment } from '@/hooks/useDesktopEnvironment';
+import { useSeedEvents } from '@/hooks/useSeedStatus';
+import { useTheme } from '@/hooks/useTheme';
+import i18n from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 
-/** Корневой компонент: оболочка окна, splash и роутинг экранов. */
+/** Minimum splash duration: long enough to avoid a flash, short enough to feel instant. */
+const SPLASH_MS = 400;
+
+/** Root component: window shell, splash and screen routing. */
 export default function App() {
   useDesktopEnvironment();
+  useTheme();
+  // One subscription for the whole shell; screens only read the status.
+  useSeedEvents();
   const { t } = useTranslation();
 
   const language = useAppStore((state) => state.language);
@@ -30,26 +41,35 @@ export default function App() {
 
   const [showSplash, setShowSplash] = useState(true);
 
-  // Язык интерфейса следует за сохранённой настройкой стора.
+  // The interface language follows the persisted setting. i18n is already
+  // initialized statically in main.tsx: the previous dynamic import re-entered
+  // the module on every language change for no benefit.
   useEffect(() => {
-    void import('@/lib/i18n').then(({ default: i18n }) => {
-      if (i18n.language !== language) {
-        void i18n.changeLanguage(language);
-      }
-    });
+    if (i18n.language !== language) {
+      void i18n.changeLanguage(language);
+    }
   }, [language]);
 
-  // Окно показываем из Rust, когда оболочка готова: пользователь не видит
-  // пустую webview-рамку ни в десктопе, ни в демо-режиме браузера.
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setShowSplash(false);
-      if (isTauri()) {
-        void showMainWindow();
-      }
-    }, 400);
+    document.documentElement.classList.toggle('disable-animations', !animationsEnabled);
+  }, [animationsEnabled]);
+
+  // Rust shows the window once the shell is ready, so the user never sees an
+  // empty WebView frame. The call is also made if the splash timer is cleared
+  // early by an unmount, otherwise a frameless window could stay invisible.
+  useEffect(() => {
+    const timer = setTimeout(() => setShowSplash(false), SPLASH_MS);
     return () => clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    if (showSplash || !isTauri()) {
+      return;
+    }
+    void showMainWindow().catch((error: unknown) => {
+      console.error('[TextDrop] cannot show the main window:', error);
+    });
+  }, [showSplash]);
 
   return (
     <MotionConfig reducedMotion={animationsEnabled ? 'never' : 'always'}>
@@ -62,7 +82,10 @@ export default function App() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.25, ease: 'easeInOut' }}
-            className="flex flex-col h-[100dvh] w-full bg-background text-foreground overflow-hidden font-sans cursor-default select-none"
+            className={cn(
+              'flex flex-col h-[100dvh] w-full bg-background text-foreground overflow-hidden',
+              'font-sans cursor-default select-none',
+            )}
           >
             <header role="banner">
               <TitleBar title={t('app.title')} />
@@ -72,13 +95,19 @@ export default function App() {
               <Sidebar />
               <main className="flex-1 min-w-0 overflow-y-auto relative">
                 <FirstRunOverlay />
-                <Routes>
-                  <Route path="/" element={<HomeView />} />
-                  <Route path="/catalog" element={<CatalogView />} />
-                  <Route path="/art/:id" element={<ArtView />} />
-                  <Route path="/add" element={<AddView />} />
-                  <Route path="*" element={<HomeView />} />
-                </Routes>
+                <ErrorBoundary
+                  title={t('crash.title')}
+                  message={t('crash.message')}
+                  retryLabel={t('crash.retry')}
+                >
+                  <Routes>
+                    <Route path="/" element={<HomeView />} />
+                    <Route path="/catalog" element={<CatalogView />} />
+                    <Route path="/art/:id" element={<ArtView />} />
+                    <Route path="/add" element={<AddView />} />
+                    <Route path="*" element={<HomeView />} />
+                  </Routes>
+                </ErrorBoundary>
               </main>
             </div>
 
