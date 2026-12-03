@@ -5,13 +5,43 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
-# tauri-action загружает ассеты в релиз от имени репозитория.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+# tauri-action uploads assets to the release on behalf of the repository.
+# This is the only workflow that holds contents: write.
 permissions:
   contents: write
 
 jobs:
+  verify:
+    name: Verify tag against the declared version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Version consistency
+        run: npm run check:version
+      - name: Tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          declared="$(node -p "require('./package.json').version")"
+          if [ "$tag" != "$declared" ]; then
+            echo "tag ${GITHUB_REF_NAME} does not match package.json version ${declared}" >&2
+            exit 1
+          fi
+          echo "tag ${GITHUB_REF_NAME} matches ${declared}"
+
   bundle:
-    name: Инсталляторы — ${{ matrix.label }}
+    name: Installers — ${{ matrix.label }}
+    needs: verify
     strategy:
       fail-fast: false
       matrix:
@@ -23,10 +53,10 @@ jobs:
             label: linux (appimage, deb)
             args: '--bundles appimage,deb'
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
@@ -36,33 +66,33 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev \
-            librsvg2-dev libssl-dev pkg-config build-essential
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libssl-dev \
+            pkg-config build-essential
 
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
 
-      # Пуш тега: ассеты уходят в DRAFT-релиз (автор публикует, когда готов).
-      # Ручной запуск: релиз не создаётся, бандлы уходят артефактами ниже.
+      # Tag push: assets go to a DRAFT release, the author publishes when ready.
+      # Manual run: no release is created, the bundles are run artifacts only.
       - name: Build Tauri bundles
-        uses: tauri-apps/tauri-action@v1
+        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
           releaseName: TextDrop ${{ github.ref_name }}
-          releaseBody: 'Draft: инсталляторы собраны CI с тега ${{ github.ref_name }}.'
+          releaseBody: 'Draft: installers built by CI from tag ${{ github.ref_name }}.'
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
 
-      # Дубль бандлов артефактами рана: на странице рана всегда видно,
-      # что именно собралось, даже когда ассеты ушли в draft-релиз.
+      # The same bundles as run artifacts: the run page always shows what was
+      # built, even when the assets went into a draft release.
       - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: installers-${{ matrix.os }}
           path: |
@@ -71,3 +101,4 @@ jobs:
             src-tauri/target/release/bundle/appimage/*.AppImage
             src-tauri/target/release/bundle/deb/*.deb
           if-no-files-found: ignore
+          retention-days: 14
