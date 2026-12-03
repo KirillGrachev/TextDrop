@@ -1,5 +1,5 @@
-//! Сборочный скрипт Tauri: встраивает конфиг, иконки и ассеты фронтенда.
-//! Все входы объявляет сам tauri-build, включая иконки окна и бандла.
+//! Tauri build script: embeds the config, the icons and the frontend assets.
+//! tauri-build declares its own inputs, including the window and bundle icons.
 
 fn main() {
     tauri_build::build();
