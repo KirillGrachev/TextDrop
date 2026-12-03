@@ -3,7 +3,7 @@ members = ["catalog"]
 
 [package]
 name = "textdrop"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local text-art catalog: copy, search and add your own"
 authors = ["Kirill Grachev"]
 repository = "https://github.com/KirillGrachev/TextDrop"
@@ -21,7 +21,7 @@ tauri-build = { version = "2.8" }
 [dependencies]
 # The whole domain lives in a Tauri-free crate so it can be compiled and tested
 # without a WebView toolchain (see catalog/Cargo.toml).
-textdrop-catalog = { path = "catalog", version = "0.1.0" }
+textdrop-catalog = { path = "catalog", version = "0.2.0" }
 
 tauri = { version = "2.13" }
 # Copying an art to the clipboard from the UI: the plugin's Rust API.
